@@ -1,0 +1,15 @@
+Range 1400000-1800000 Hz:
+  Max Frequency (Increasing): 1728500 Hz, Position: 70
+  Max Frequency (Decreasing): 1695500 Hz, Position: 76
+  Average Frequency: 1712000.0 Hz
+
+Range 2300000-2600000 Hz:
+  Max Frequency (Increasing): 2503000 Hz, Position: 65
+  Max Frequency (Decreasing): 2512500 Hz, Position: 49
+  Average Frequency: 2507750.0 Hz
+
+Overall Maximum Height: 76
+Frequency at Overall Maximum Height: 1695500 Hz
+
+
+Actuator died towards the end, so not fair taking average

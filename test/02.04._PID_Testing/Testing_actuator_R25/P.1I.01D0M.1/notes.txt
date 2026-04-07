@@ -1,0 +1,1 @@
+On top of the PID constant values, it's also important to note that I'm scaling down the PID output by a factor of 10.

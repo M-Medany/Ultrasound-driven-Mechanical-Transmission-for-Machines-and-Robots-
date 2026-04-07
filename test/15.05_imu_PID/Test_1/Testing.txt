@@ -1,0 +1,3 @@
+For some reason the voltage always increases for all 4 actuators when pitch is positive or negative, or when roll is negative. When roll is positive, the voltage decreases on all 4 actuators... pretty nonsensical tbh…
+
+Btw turning right is positive pitch, turning left is negative pitch ,rolling forward is negative roll, rolling backwards is positive roll

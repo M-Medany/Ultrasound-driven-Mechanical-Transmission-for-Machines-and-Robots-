@@ -1,0 +1,1 @@
+Was something wrong in the code, so with negative pitch it increases all voltage, and positive pitch it decreases voltage. and vice versa. But still. Only two should be changing at a time.

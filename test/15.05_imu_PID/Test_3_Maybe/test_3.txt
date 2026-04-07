@@ -1,0 +1,5 @@
+I mean, decreasing and increasing as it should now. So should work in theory.
+
+But the fact that all of the actuators have the same PID constants could be a problem, but could be adjusted as time goes on.
+
+For now let's see how it works in action, only problem is that the second actuator is working very iffy at the moment... but let's see how it goes.

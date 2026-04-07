@@ -1,0 +1,14 @@
+Range 1400000-1800000 Hz:
+  Max Frequency (Increasing): 1711500 Hz, Position: 27
+  Max Frequency (Decreasing): 1680500 Hz, Position: 24
+  Average Frequency: 1696000.0 Hz
+
+Range 2300000-2600000 Hz:
+  Max Frequency (Increasing): 2509500 Hz, Position: 47
+  Max Frequency (Decreasing): 2490500 Hz, Position: 54
+  Average Frequency: 2500000.0 Hz
+
+Overall Maximum Height: 54
+Frequency at Overall Maximum Height: 2490500 Hz
+
+something to note is that maybe the connection wasn't the best for HIFU 3...

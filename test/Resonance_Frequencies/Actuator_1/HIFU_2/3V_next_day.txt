@@ -1,0 +1,12 @@
+Range 1400000-1800000 Hz:
+  Max Frequency (Increasing): 1725000 Hz, Position: 126
+  Max Frequency (Decreasing): 1745250 Hz, Position: 121
+  Average Frequency: 1735125.0 Hz
+
+Range 2300000-2600000 Hz:
+  Max Frequency (Increasing): 2538500 Hz, Position: 69
+  Max Frequency (Decreasing): 2550000 Hz, Position: 71
+  Average Frequency: 2544250.0 Hz
+
+Overall Maximum Height: 126
+Frequency at Overall Maximum Height: 1725000 Hz

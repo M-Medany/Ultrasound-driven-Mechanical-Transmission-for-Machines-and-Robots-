@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+myenv/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local experiment outputs
+captures/
+recordings/
+*.avi
+*.png
+*.jpg
+*.jpeg
+*.csv
+
+# Hardware / local runtime overrides
+.env
+.env.*
+
+# Large local model weights
+src/utils/dnn_model/*.weights

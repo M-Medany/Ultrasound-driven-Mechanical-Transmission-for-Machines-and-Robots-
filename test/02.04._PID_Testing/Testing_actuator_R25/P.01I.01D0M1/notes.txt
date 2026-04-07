@@ -1,0 +1,1 @@
+the multiplier seems to actually be useless as simply changing the P constant term by a factor of 10 seems to have done the same trick.

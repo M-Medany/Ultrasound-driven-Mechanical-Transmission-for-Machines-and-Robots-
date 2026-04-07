@@ -1,0 +1,3 @@
+Final Results:
+Maximum Height: 271
+Frequency at Maximum Height: 2551750 Hz

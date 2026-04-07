@@ -1,0 +1,13 @@
+Frequency: 2304500, Position: 22, Max Height: 48
+
+Range 1400000-1800000 Hz:
+  Max Frequency (Increasing): 1770500 Hz, Position: 35
+  Max Frequency (Decreasing): 1719750 Hz, Position: 30
+  Average Frequency: 1745125.0 Hz
+
+Range 2300000-2600000 Hz:
+  Max Frequency (Increasing): 2501000 Hz, Position: 48
+  Max Frequency (Decreasing): 2493500 Hz, Position: 47
+  Average Frequency: 2497250.0 Hz
+
+Connections seem to have simply been bad before
