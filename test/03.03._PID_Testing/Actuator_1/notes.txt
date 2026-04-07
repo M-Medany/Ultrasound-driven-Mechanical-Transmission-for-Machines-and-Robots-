@@ -1,3 +1,0 @@
-I'm having a lot of trouble dealing with oscillations... I've read that increasing K_D should do the trick, but instead this increases the error? Perhaps I need to implement noise filtering?
-
-I tried adding a filter... But to no avail.

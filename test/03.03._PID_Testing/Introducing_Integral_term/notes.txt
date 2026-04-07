@@ -1,6 +1,0 @@
-With K_P = 0.005 and K_I = 0.01/0.001 and K_D = 0
-
-Including K_I term has decreased performance a lot.
-There also seems to be some integral wind up... 
-
-When I have I at 0.0001 it seems to work quite well actually

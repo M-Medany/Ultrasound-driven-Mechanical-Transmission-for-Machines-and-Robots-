@@ -1,6 +1,10 @@
 # Ultrasound Activated Multifunctional Amphibious Robotic Vehicles
 
-Cleaned project workspace for the ultrasound-actuated robotic vehicle platform.
+Ultrasound actuation has revolutionized microscale robotic actuation, engineering, and applications, yet macroscale robotic actuation remains underdeveloped due to fundamental scaling limitations. Here, these limits are bypassed by using HIFU-generated streaming jets to actuate gears, converting linear acoustic momentum into rotational torque. This approach decouples actuation efficiency from object size, enabling millimeter- to centimeter-scale robotic systems.
+
+By systematically optimizing transducer positioning and gear geometry, the platform demonstrates rapid rotation of millimeter- to centimeter-scale gears, rotational control with millimeter-scale spatial resolution, and programmable directionality. By integrating this rotation mechanism with gear transmission, the system supports a compact wireless centrifugal pump, a soft gripper, and an ultrasound-driven amphibious vehicle capable of terrestrial and aquatic locomotion.
+
+This repository collects the code, control logic, calibration scripts, and experiment structure for that platform in a single maintained workspace.
 
 ## Project Layout
 
@@ -42,8 +46,7 @@ IMU test:
 python -u test_imu.py
 ```
 
-## Notes
+## Repository Notes
 
-- This repository is intended to replace older scattered working copies with one maintainable project.
 - Generated captures, recordings, plots, Python caches, and local virtual environments are ignored by git.
 - Large model weights such as `src/utils/dnn_model/yolov4.weights` are kept local and are not committed to GitHub by default.

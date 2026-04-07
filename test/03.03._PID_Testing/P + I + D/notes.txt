@@ -1,9 +1,0 @@
-Only P and I was quite slow... so lets try including a D term.
-
-After decreasing the D term to 0.001 it seems to be working better... but still quite a lot of oscillation to begin with? There's a big overshoot at the beginning... let's decrease Kp further.
-
-Ok... seems to have helped... but we always get overshoot and it doesn't go down??? WE have some weird steady state error... let's change I value.
-
-I tried including integral wind up prevention but I flopped. 
-
-In the end 0.003, 0.00002 and 0.005 seemed to work the best.
