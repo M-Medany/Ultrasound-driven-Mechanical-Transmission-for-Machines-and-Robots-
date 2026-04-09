@@ -1,5 +1,5 @@
-MAX_V = 2.8
-MIN_V = 1.001
+MAX_V = 1.2
+MIN_V = 0.5
 
 
 def pitch_roll_stability(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE):
@@ -101,4 +101,3 @@ def pitch_roll_movement(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE
                     elif i in [1, 2]:
                         pid_output = pid.compute(error, imu_dt)
                         Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
-

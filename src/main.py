@@ -17,10 +17,10 @@ from mpu_imu import imu_thread, shared_data_imu, data_lock_imu, stop_event_imu
 
 SERIAL_PORT = "COM4"
 BAUD_RATE = 115200
-ENABLE_CAMERA = os.getenv("ENABLE_CAMERA", "1").strip().lower() not in {"0", "false", "no"}
-CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "1"))
+ENABLE_CAMERA = os.getenv("ENABLE_CAMERA", "2").strip().lower() not in {"0", "false", "no"}
+CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "2"))
 
-MAX_VOLTAGE = 2.8
+MAX_VOLTAGE = 1.2
 MIN_VOLTAGE = 0.5
 CAMERA_FOLLOW_X_DEADBAND = 8
 CAMERA_FOLLOW_Y_DEADBAND = 8
@@ -37,10 +37,12 @@ pid_controllers = [
 ]
 height_pid = PIDController(Kp=0.001, Ki=0.0005, Kd=0.001)
 
-Address_1 = "USB0::0x0699::0x0353::2147075::INSTR"
-Address_2 = "USB0::0x0699::0x0353::2439003::INSTR"
-Frequency = [1650000, 1650000, 1650000, 1650000]
-Voltage = [2, 2, 2, 2]
+# Function Generator 1 -> Tektronix AFG1062, serial 2439003
+Address_1 = "USB0::0x0699::0x0353::2439003::INSTR"
+# Function Generator 2 -> Tektronix AFG1062, serial 2147075
+Address_2 = "USB0::0x0699::0x0353::2147075::INSTR"
+Frequency = [1750000, 1750000, 1750000, 1750000]
+Voltage = [0.5, 0.5, 0.5, 0.5]
 output_states = ["ON", "ON", "ON", "ON"]
 
 frequency_history = [[] for _ in range(4)]
@@ -85,6 +87,8 @@ def control_loop(fgen_1, fgen_2):
             selected_signal,
             initial_voltage,
         )
+        Voltage = [max(min(v, MAX_VOLTAGE), MIN_VOLTAGE) for v in Voltage]
+        initial_voltage = [max(min(v, MAX_VOLTAGE), MIN_VOLTAGE) for v in initial_voltage]
         if Frequency != previous_frequency or Voltage != previous_voltage:
             outputs_dirty = True
 
@@ -175,10 +179,10 @@ def control_loop(fgen_1, fgen_2):
             if ENABLE_CAMERA and abs(smoothed_diff_x) > 5:
                 lateral_error = smoothed_diff_x - 5 if smoothed_diff_x > 5 else smoothed_diff_x + 5
                 lateral_correction = height_pid.compute(lateral_error, imu_dt)
-                Voltage[0] = max(min(Voltage[0] + lateral_correction, MAX_VOLTAGE), 1.001)
-                Voltage[1] = max(min(Voltage[1] + lateral_correction, MAX_VOLTAGE), 1.001)
-                Voltage[2] = max(min(Voltage[2] - lateral_correction, MAX_VOLTAGE), 1.001)
-                Voltage[3] = max(min(Voltage[3] - lateral_correction, MAX_VOLTAGE), 1.001)
+                Voltage[0] = max(min(Voltage[0] + lateral_correction, MAX_VOLTAGE), MIN_VOLTAGE)
+                Voltage[1] = max(min(Voltage[1] + lateral_correction, MAX_VOLTAGE), MIN_VOLTAGE)
+                Voltage[2] = max(min(Voltage[2] - lateral_correction, MAX_VOLTAGE), MIN_VOLTAGE)
+                Voltage[3] = max(min(Voltage[3] - lateral_correction, MAX_VOLTAGE), MIN_VOLTAGE)
 
             roll_history.append(roll)
             pitch_history.append(pitch)

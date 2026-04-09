@@ -62,9 +62,9 @@ def tilt_drone(voltage, initial_voltage):
     Return to the original stable position when no keys are pressed.
     """
     updated_voltage = initial_voltage.copy()
-    max_v = 2.8
+    max_v = 1.2
     low_v = 0.5
-    high_v = min(max(initial_voltage) + 0.5, max_v)
+    high_v = max_v
 
     if win32api.GetKeyState(ord('W')) < 0:  # Forward: lower front [0,3], raise back [1,2]
         updated_voltage[0] = low_v

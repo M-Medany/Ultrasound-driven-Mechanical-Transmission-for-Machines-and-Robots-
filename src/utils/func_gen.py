@@ -58,12 +58,12 @@ def ControlSignal(Frequency, Voltage, Frequency_bool, Voltage_bool, selected_sig
     elif Voltage_bool:
         if win32api.GetKeyState(key_up) < 0:
             print(f"Increasing voltage of {signal_label(selected_signal)}")
-            Voltage[selected_signal - 1] = min(Voltage[selected_signal - 1] + 0.1, 2.8)
+            Voltage[selected_signal - 1] = Voltage[selected_signal - 1] + 0.1
             initial_voltage = Voltage.copy()
             print(f"Increasing voltage to {Voltage[selected_signal - 1]}")
         elif win32api.GetKeyState(key_down) < 0:
             print(f"Decreasing voltage of {signal_label(selected_signal)}")
-            Voltage[selected_signal - 1] -= 0.1
+            Voltage[selected_signal - 1] = Voltage[selected_signal - 1] - 0.1
             initial_voltage = Voltage.copy()
             print(f"Decreasing voltage to {Voltage[selected_signal - 1]}")
 
