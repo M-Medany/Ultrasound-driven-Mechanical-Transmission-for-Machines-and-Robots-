@@ -15,9 +15,10 @@ ADDRESS_2 = "USB0::0x0699::0x0353::2439003::INSTR"
 CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "1"))
 FREQUENCY = [1750000, 1750000, 1750000, 1750000]
 OUTPUT_STATES = ["ON", "ON", "ON", "ON"]
-BASELINE_VOLTAGE = [0.5, 0.5, 0.5, 0.5]
+# Physical order: [front, back, right, left]
+BASELINE_VOLTAGE = [0.95, 0.95, 0.95, 0.95]
 HIGH_VOLTAGE = 1.2
-LOW_VOLTAGE = 0.5
+LOW_VOLTAGE = 0.95
 LOG_PATH = Path("camera_motion_probe_log.csv")
 
 

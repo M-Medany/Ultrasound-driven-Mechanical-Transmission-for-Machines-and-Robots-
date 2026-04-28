@@ -1,5 +1,5 @@
 MAX_V = 1.2
-MIN_V = 0.5
+MIN_V = 0.95
 
 
 def pitch_roll_stability(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE):

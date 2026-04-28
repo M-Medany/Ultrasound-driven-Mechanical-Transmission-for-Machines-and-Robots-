@@ -6,9 +6,8 @@ Adafruit_MPU6050 mpu;
 
 void setup(void) {
   Serial.begin(115200);    // USB Serial for debugging
-  Serial1.begin(115200);   // Bluetooth Serial (TX1/RX1)
-  while (!Serial)
-    delay(10);
+  // while (!Serial)
+  //   delay(10);
 
   Serial.println("Adafruit MPU6050 test!");
 
@@ -89,15 +88,12 @@ void loop() {
   mpu.getEvent(&a, &g, &temp);
 
   Serial.print("Acceleration X: ");
-  Serial.print(a.acceleration.x);
+  Serial.print(a.acceleration.x, 2);  // Limit to 2 decimal places
   Serial.print(", Y: ");
-  Serial.print(a.acceleration.y);
+  Serial.print(a.acceleration.y, 2);
   Serial.print(", Z: ");
-  Serial.print(a.acceleration.z);
+  Serial.print(a.acceleration.z, 2);
   Serial.println(" m/s^2");
 
-  Serial.println(""); // Blank line for separation
-
-
-  delay(50);
+  delay(50);  // Faster updates
 }

@@ -1,29 +1,71 @@
+import time
+
 from utils.tektronix_func_gen import FuncGen
 from utils.drone_map import physical_to_hardware, signal_label
 from utils.keyboard import key_up, key_down, win32api
+
+DEVICE_MIN_AMPLITUDE_VPP = 0.002
+OUTPUT_ENABLE_STAGGER_SECONDS = 1.0
+_last_output_states_hw = ["OFF", "OFF", "OFF", "OFF"]
+
+
+def _safe_output_off(channels):
+    for channel in channels:
+        try:
+            channel.set_output("OFF")
+        except Exception:
+            pass
+
+
+def _configure_channel(channel, frequency, amplitude):
+    channel.set_frequency(frequency)
+    channel.set_amplitude(max(amplitude, DEVICE_MIN_AMPLITUDE_VPP))
+
 
 def setFreqVoltPID(fgen_1, fgen_2, frequency: list, voltage: list, output_states: list):
     """Apply physical-corner values to the wired function-generator channels.
 
     The input order is always:
-        [front-left, back-left, back-right, front-right]
+        [front, back, right, left]
     """
     frequency_hw = physical_to_hardware(frequency)
     voltage_hw = physical_to_hardware(voltage)
     output_states_hw = physical_to_hardware(output_states)
+    global _last_output_states_hw
 
-    fgen_1.ch1.set_frequency(frequency_hw[0])
-    fgen_1.ch2.set_frequency(frequency_hw[1])
-    fgen_2.ch1.set_frequency(frequency_hw[2])
-    fgen_2.ch2.set_frequency(frequency_hw[3])
-    fgen_1.ch1.set_amplitude(voltage_hw[0])
-    fgen_1.ch2.set_amplitude(voltage_hw[1])
-    fgen_2.ch1.set_amplitude(voltage_hw[2])
-    fgen_2.ch2.set_amplitude(voltage_hw[3])
-    fgen_1.ch1.set_output(output_states_hw[0])
-    fgen_1.ch2.set_output(output_states_hw[1])
-    fgen_2.ch1.set_output(output_states_hw[2])
-    fgen_2.ch2.set_output(output_states_hw[3])
+    channels = [fgen_1.ch1, fgen_1.ch2, fgen_2.ch1, fgen_2.ch2]
+    desired_states_hw = [
+        "OFF" if amp <= 0 else state
+        for amp, state in zip(voltage_hw, output_states_hw)
+    ]
+
+    try:
+        for channel, freq, amp in zip(channels, frequency_hw, voltage_hw):
+            _configure_channel(channel, freq, amp)
+
+        for channel, desired_state in zip(channels, desired_states_hw):
+            if desired_state == "OFF":
+                channel.set_output("OFF")
+
+        for index, (channel, desired_state, previous_state) in enumerate(
+            zip(channels, desired_states_hw, _last_output_states_hw)
+        ):
+            if desired_state != "ON":
+                continue
+            if previous_state == "ON":
+                continue
+            channel.set_output("ON")
+            if index < len(channels) - 1 and any(
+                state == "ON" and prev != "ON"
+                for state, prev in zip(desired_states_hw[index + 1:], _last_output_states_hw[index + 1:])
+            ):
+                time.sleep(OUTPUT_ENABLE_STAGGER_SECONDS)
+
+        _last_output_states_hw = desired_states_hw.copy()
+    except Exception:
+        _safe_output_off(channels)
+        _last_output_states_hw = ["OFF", "OFF", "OFF", "OFF"]
+        raise
 
 
 # def SetFreqVolt(fgen_1, fgen_2, frequency: list, voltage: list, output_states: list, selected_signal: int):

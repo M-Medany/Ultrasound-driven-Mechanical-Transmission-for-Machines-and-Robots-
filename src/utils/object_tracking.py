@@ -3,6 +3,7 @@ import os
 import threading
 import time  # Add import for time module
 import win32api  # Add import for win32api
+import win32gui  # Add import for win32gui
 from mpu_imu import shared_data_imu, data_lock_imu  # Add this import
 
 shared_data = {
@@ -17,7 +18,22 @@ data_lock = threading.Lock()
 stop_event = threading.Event()  # Event to signal termination
 
 
-def _open_camera(camera_index=-1):
+def _backend_options(preferred_backend):
+    backend_map = {
+        "dshow": ("CAP_DSHOW", cv.CAP_DSHOW),
+        "msmf": ("CAP_MSMF", cv.CAP_MSMF),
+        "default": ("default", None),
+    }
+    if preferred_backend in backend_map:
+        return [backend_map[preferred_backend]]
+    return [
+        ("CAP_DSHOW", cv.CAP_DSHOW),
+        ("default", None),
+        ("CAP_MSMF", cv.CAP_MSMF),
+    ]
+
+
+def _open_camera(camera_index=-1, preferred_backend="auto", strict_index=False):
     """
     Try a preferred camera index first, then scan a small range of indices.
     Returns an opened VideoCapture and the selected index.
@@ -25,13 +41,10 @@ def _open_camera(camera_index=-1):
     candidate_indices = []
     if camera_index is not None and camera_index >= 0:
         candidate_indices.append(camera_index)
-    candidate_indices.extend(i for i in range(6) if i not in candidate_indices)
+    if not strict_index:
+        candidate_indices.extend(i for i in range(6) if i not in candidate_indices)
 
-    backends = [
-        ("CAP_DSHOW", cv.CAP_DSHOW),
-        ("default", None),
-        ("CAP_MSMF", cv.CAP_MSMF),
-    ]
+    backends = _backend_options(preferred_backend)
 
     for backend_name, backend in backends:
         for idx in candidate_indices:
@@ -49,8 +62,23 @@ def _open_camera(camera_index=-1):
 
     return None, None
 
-def selectROI(frame):
-    bbox = cv.selectROI("Frame", frame, fromCenter=False, showCrosshair=True)
+
+def _configure_focus(cap):
+    autofocus_env = os.getenv("CAMERA_AUTOFOCUS")
+    if autofocus_env is not None:
+        autofocus_on = autofocus_env.strip().lower() in {"1", "true", "yes", "on"}
+        cap.set(cv.CAP_PROP_AUTOFOCUS, 1 if autofocus_on else 0)
+
+    focus_env = os.getenv("CAMERA_FOCUS")
+    if focus_env is not None:
+        try:
+            cap.set(cv.CAP_PROP_FOCUS, float(focus_env))
+        except ValueError:
+            print(f"Ignoring invalid CAMERA_FOCUS value: {focus_env}")
+
+
+def selectROI(frame, window_name="Frame"):
+    bbox = cv.selectROI(window_name, frame, fromCenter=False, showCrosshair=True)
     print(f"Selected ROI: {bbox}")
     return bbox
 
@@ -66,12 +94,12 @@ def create_tracker():
         return cv.legacy.TrackerKCF_create(), "legacy KCF"
     raise AttributeError("No supported OpenCV tracker is available in this environment.")
 
-def selectPoint(selected_point):
+def selectPoint(selected_point, window_name="Frame"):
     def mouse_callback(event, x, y, flags, param):
         if event == cv.EVENT_LBUTTONDOWN:  # Left mouse button click
             selected_point[0] = (x, y)
             print(f"Selected point: {selected_point[0]}")
-    cv.setMouseCallback("Frame", mouse_callback)
+    cv.setMouseCallback(window_name, mouse_callback)
 
 def drawBox(frame, bbox):
     x, y, w, h = [int(v) for v in bbox]
@@ -97,16 +125,39 @@ def get_direction():
 def _timestamp_label():
     return time.strftime("%Y%m%d_%H%M%S")
 
-def object_tracking(camera_index=-1):
-    global shared_data, data_lock, stop_event
-    requested_width = int(os.getenv("CAMERA_WIDTH", "1280"))
-    requested_height = int(os.getenv("CAMERA_HEIGHT", "720"))
+def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame", experiment_dir=None):
+    if shared_data_dict is None:
+        shared_data_dict = shared_data
+    global data_lock, stop_event
+    if camera_index == 1:
+        requested_width = int(os.getenv("CAMERA_WIDTH_2", "640"))
+        requested_height = int(os.getenv("CAMERA_HEIGHT_2", "480"))
+    else:
+        requested_width = int(os.getenv("CAMERA_WIDTH", "1280"))
+        requested_height = int(os.getenv("CAMERA_HEIGHT", "720"))
+    preferred_backend = os.getenv("CAMERA_BACKEND", "dshow").strip().lower()
+    strict_index = os.getenv("CAMERA_STRICT_INDEX", "1").strip().lower() in {"1", "true", "yes", "on"}
     enable_recording = os.getenv("ENABLE_RECORDING", "0").strip().lower() in {"1", "true", "yes"}
-    video_output_path = os.getenv("VIDEO_OUTPUT_PATH", f"recordings/tracking_{_timestamp_label()}.avi")
-    image_output_dir = os.getenv("IMAGE_OUTPUT_DIR", "captures")
-    cap, active_camera_index = _open_camera(camera_index)
+    if experiment_dir is None:
+        experiment_dir = os.getenv("EXPERIMENT_DIR")
+    if experiment_dir:
+        default_video_dir = os.path.join(experiment_dir, "videos")
+        default_image_dir = os.path.join(experiment_dir, "images", f"camera_{camera_index}")
+    else:
+        default_video_dir = "recordings"
+        default_image_dir = f"captures/camera_{camera_index}"
+    video_output_dir = os.getenv("VIDEO_OUTPUT_DIR", default_video_dir)
+    video_output_path = os.getenv(
+        f"VIDEO_OUTPUT_PATH_{camera_index}",
+        os.path.join(video_output_dir, f"tracking_camera_{camera_index}_{_timestamp_label()}.avi"),
+    )
+    image_output_dir = os.getenv(f"IMAGE_OUTPUT_DIR_{camera_index}", os.getenv("IMAGE_OUTPUT_DIR", default_image_dir))
+    cap, active_camera_index = _open_camera(camera_index, preferred_backend=preferred_backend, strict_index=strict_index)
     if cap is None:
-        print("Failed to open any camera. Check the Elgato connection and camera privacy settings.")
+        print(
+            f"Failed to open camera index {camera_index} using backend '{preferred_backend}'. "
+            "Check the selected camera index, Elgato connection, and camera privacy settings."
+        )
         return
 
     def _read_initial_frame(capture):
@@ -121,6 +172,7 @@ def object_tracking(camera_index=-1):
     success, frame = _read_initial_frame(cap)
 
     if success:
+        _configure_focus(cap)
         cap.set(cv.CAP_PROP_FRAME_WIDTH, requested_width)
         cap.set(cv.CAP_PROP_FRAME_HEIGHT, requested_height)
         resized_success, resized_frame = _read_initial_frame(cap)
@@ -132,7 +184,11 @@ def object_tracking(camera_index=-1):
                 f"{active_camera_index} could not apply it. Falling back to native resolution."
             )
             cap.release()
-            cap, active_camera_index = _open_camera(active_camera_index)
+            cap, active_camera_index = _open_camera(
+                active_camera_index,
+                preferred_backend=preferred_backend,
+                strict_index=True,
+            )
             if cap is None:
                 print("Failed to reopen the camera after resolution fallback.")
                 return
@@ -169,9 +225,15 @@ def object_tracking(camera_index=-1):
     selected_point = [None]  # Use a mutable container to allow updates
     prev_time = time.time()  # Initialize previous time for FPS calculation
     saved_image_count = 0
+    last_save_time = 0.0
 
     # Register mouse callback once after window is created
-    cv.namedWindow("Frame")
+    cv.namedWindow(window_name)
+    # Position the window
+    if "Camera 1" in window_name:
+        win32gui.MoveWindow(win32gui.FindWindow(None, window_name), 0, 0, 640, 480, True)
+    elif "Camera 2" in window_name:
+        win32gui.MoveWindow(win32gui.FindWindow(None, window_name), 640, 0, 640, 480, True)
     # selectPoint(selected_point)  # Remove this line
 
     while not stop_event.is_set():
@@ -180,22 +242,24 @@ def object_tracking(camera_index=-1):
             print("Failed to read from camera.")
             break
 
+        curr_time = time.time()
+
+
         if out is not None:
             out.write(frame)
 
         # Calculate FPS
-        curr_time = time.time()
         fps = 1 / (curr_time - prev_time)
         prev_time = curr_time
 
         # Display FPS on the frame
         cv.putText(frame, f"FPS: {fps:.2f}", (10, 30), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
-        cv.putText(frame, f"Resolution: {frame.shape[1]}x{frame.shape[0]}", (10, 180), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
+        # cv.putText(frame, f"Resolution: {frame.shape[1]}x{frame.shape[0]}", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
 
         # Determine the current direction
         direction = get_direction()
-        cv.putText(frame, f"Movement: {direction}", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
-        cv.putText(frame, "B: ROI  Click: target  P: save image  ESC: quit", (10, 270), cv.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
+        # cv.putText(frame, f"Movement: {direction}", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
+        # cv.putText(frame, "B: ROI  Click: target  P: save image  ESC: quit", (10, 270), cv.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
 
         # Get roll and pitch from IMU and display on frame
         with data_lock_imu:
@@ -204,17 +268,17 @@ def object_tracking(camera_index=-1):
             imu_last_update = shared_data_imu.get("last_update", 0.0)
             imu_status = shared_data_imu.get("status", "Unknown")
         imu_age = time.time() - imu_last_update if imu_last_update else float("inf")
-        cv.putText(frame, f"Roll: {round(roll)} deg", (10, 120), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
-        cv.putText(frame, f"Pitch: {round(pitch)} deg", (10, 150), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
-        cv.putText(frame, f"IMU age: {imu_age:.1f}s", (10, 210), cv.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
-        cv.putText(frame, f"IMU status: {imu_status[:60]}", (10, 240), cv.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1)
+        cv.putText(frame, f"Roll: {round(roll)} deg", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
+        cv.putText(frame, f"Pitch: {round(pitch)} deg", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
+        # cv.putText(frame, f"IMU age: {imu_age:.1f}s", (10, 210), cv.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
+        # cv.putText(frame, f"IMU status: {imu_status[:60]}", (10, 240), cv.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1)
 
         key = cv.waitKey(2) & 0xFF
 
         # Press 'b' to select ROI (box) for tracking
         if key == ord("b") or key == ord("B"):
             print("Select ROI for tracking.")
-            candidate_bbox = selectROI(frame.copy())
+            candidate_bbox = selectROI(frame.copy(), window_name)
             x, y, w, h = [int(v) for v in candidate_bbox]
             if w <= 1 or h <= 1:
                 print("Invalid ROI selected. Please drag a larger box around the object.")
@@ -222,7 +286,7 @@ def object_tracking(camera_index=-1):
                 bbox = None
                 selecting_box = False
                 with data_lock:
-                    shared_data["tracking_active"] = False
+                    shared_data_dict["tracking_active"] = False
             else:
                 try:
                     tracker, tracker_name = create_tracker()
@@ -230,7 +294,7 @@ def object_tracking(camera_index=-1):
                     bbox = tuple(candidate_bbox)
                     selecting_box = True
                     with data_lock:
-                        shared_data["tracking_active"] = True
+                        shared_data_dict["tracking_active"] = True
                     print(f"Tracker initialized with {tracker_name}.")
                 except Exception as exc:
                     print(f"Tracker initialization failed: {exc}")
@@ -238,7 +302,7 @@ def object_tracking(camera_index=-1):
                     bbox = None
                     selecting_box = False
                     with data_lock:
-                        shared_data["tracking_active"] = False
+                        shared_data_dict["tracking_active"] = False
 
         if tracker is not None and selecting_box:
             success, bbox = tracker.update(frame)
@@ -254,47 +318,54 @@ def object_tracking(camera_index=-1):
                     diff_y = center_y - desired_y
 
                     with data_lock:
-                        shared_data["diff_x"] = diff_x
-                        shared_data["diff_y"] = diff_y
-                        shared_data["desired_x"] = desired_x
-                        shared_data["desired_y"] = desired_y
-                        shared_data["tracking_active"] = True
-                        shared_data["target_selected"] = True
+                        shared_data_dict["diff_x"] = diff_x
+                        shared_data_dict["diff_y"] = diff_y
+                        shared_data_dict["desired_x"] = desired_x
+                        shared_data_dict["desired_y"] = desired_y
+                        shared_data_dict["tracking_active"] = True
+                        shared_data_dict["target_selected"] = True
 
                     cv.line(frame, (desired_x, center_y), (center_x, center_y), (255, 255, 0), 2)
                     cv.line(frame, (center_x, desired_y), (center_x, center_y), (255, 200, 0), 2)
                     cv.line(frame, (desired_x, 0), (desired_x, frame.shape[0]), (0, 255, 0), 2)
                     cv.line(frame, (0, desired_y), (frame.shape[1], desired_y), (0, 255, 0), 2)
-                    cv.putText(frame, f"X error: {diff_x}", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
-                    cv.putText(frame, f"Y error: {diff_y}", (10, 115), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 220, 255), 2)
                 else:
                     with data_lock:
-                        shared_data["target_selected"] = False
-                    cv.putText(frame, "No point selected", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
+                        shared_data_dict["target_selected"] = False
+                    # cv.putText(frame, "No point selected", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
             else:
-                cv.putText(frame, "Tracking Failed", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 255), 2)
+                # cv.putText(frame, "Tracking Failed", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 255), 2)
                 with data_lock:
-                    shared_data["diff_x"] = 0
-                    shared_data["diff_y"] = 0
-                    shared_data["tracking_active"] = False
+                    shared_data_dict["diff_x"] = 0
+                    shared_data_dict["diff_y"] = 0
+                    shared_data_dict["tracking_active"] = False
                 tracker = None
                 bbox = None
                 selecting_box = False
-        elif key == ord("p") or key == ord("P"):
+        # else:
+        #     # cv.putText(frame, "Press 'b' to select a bounding box", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
+
+        annotated_frame = frame.copy()
+
+        if curr_time - last_save_time >= 1.0:  # Save image every 1 second
+            image_path = os.path.join(image_output_dir, f"frame_{_timestamp_label()}_{saved_image_count:06d}.png")
+            if cv.imwrite(image_path, annotated_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
+                saved_image_count += 1
+                last_save_time = curr_time
+
+        if key == ord("p") or key == ord("P"):
             image_path = os.path.join(image_output_dir, f"frame_{_timestamp_label()}_{saved_image_count:03d}.png")
-            if cv.imwrite(image_path, frame):
+            if cv.imwrite(image_path, annotated_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
                 saved_image_count += 1
                 print(f"Saved image to {image_path}")
             else:
                 print(f"Failed to save image to {image_path}")
-        else:
-            cv.putText(frame, "Press 'b' to select a bounding box", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
 
         # Display the frame
-        cv.imshow("Frame", frame)
+        cv.imshow(window_name, annotated_frame)
 
         # Ensure mouse callback is always set after imshow
-        selectPoint(selected_point)
+        selectPoint(selected_point, window_name)
 
         # Exit on ESC key
         if key == 27:  # ESC key
@@ -312,4 +383,3 @@ def object_tracking(camera_index=-1):
 
 if __name__ == "__main__":
     object_tracking()
-

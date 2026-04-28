@@ -11,11 +11,11 @@ import threading
 
 Address_1 = "USB0::0x0699::0x0353::2448039::INSTR"
 Address_2 = "USB0::0x0699::0x0353::2425066::INSTR"
-Frequency = [1200000, 1200000, 1200000, 1200000]  # List for 4 signals
+Frequency = [1750000, 1750000, 1750000, 1750000]  # List for 4 signals
 prev_freq = Frequency.copy()
-Voltage = [2.5, 3, 2.5, 2.5]  # List for 4 signals
+Voltage = [0.95, 0.95, 0.95, 0.95]  # Keep calibration inside the safe water-vehicle range.
 prev_volt = Voltage.copy()
-output_states = ["ON", "ON", "ON", "ON"]  # Default output states for 4 signals
+output_states = ["OFF", "OFF", "OFF", "OFF"]  # Start safe; enable outputs intentionally.
 prev_output_states = output_states.copy()
 
 start_time = time.time()

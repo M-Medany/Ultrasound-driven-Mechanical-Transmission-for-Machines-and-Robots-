@@ -1,0 +1,5 @@
+# Settled balance voltages (last 5 s average)
+v_front = 0.9500
+v_back = 1.2000
+v_right = 1.2000
+v_left = 0.9500

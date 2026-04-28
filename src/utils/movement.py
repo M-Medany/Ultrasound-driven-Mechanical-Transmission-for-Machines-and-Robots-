@@ -63,7 +63,7 @@ def tilt_drone(voltage, initial_voltage):
     """
     updated_voltage = initial_voltage.copy()
     max_v = 1.2
-    low_v = 0.5
+    low_v = 0.95
     high_v = max_v
 
     if win32api.GetKeyState(ord('W')) < 0:  # Forward: lower front [0,3], raise back [1,2]

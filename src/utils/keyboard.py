@@ -12,7 +12,7 @@ signal_toggle_pressed = [False, False, False, False]  # Toggle states for the 4 
 pid_toggle_pressed = False
 pid_mode_toggle_pressed = False  # Helps to avoid multiple toggles with a single key press
 selected_signal = 1  # Default signal
-output_states = ["ON", "ON", "ON", "ON"]  # Default output states for 4 signals
+output_states = ["OFF", "OFF", "OFF", "OFF"]  # Start safe; press Space to enable all HIFUs.
 pid_mode = "voltage"  # Default PID control mode
 
 # Define keys for increasing frequency and voltage
@@ -60,11 +60,12 @@ def CheckKeyPresses():
     # Check for key presses to toggle power
     if win32api.GetKeyState(key_toggle_power) < 0:
         if not power_toggle_pressed:
-            # Toggle the power state for the selected signal
-            current_state = output_states[selected_signal - 1]
-            output_states[selected_signal - 1] = "ON" if current_state == "OFF" else "OFF"
+            # Toggle all HIFUs together. Individual number keys still choose
+            # which physical direction is selected for voltage/frequency edits.
+            next_state = "ON" if any(state == "OFF" for state in output_states) else "OFF"
+            output_states = [next_state, next_state, next_state, next_state]
             power_toggle_pressed = True
-            print(f"Power for {signal_label(selected_signal)} toggled to {output_states[selected_signal - 1]}")
+            print(f"Power for all HIFUs toggled to {next_state}")
     else:
         power_toggle_pressed = False
 

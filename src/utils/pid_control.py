@@ -48,6 +48,12 @@ class PIDController:
             "D": self.derivative,
         }
 
+    def reset(self):
+        """Clear integrator and derivative history (call when setpoint changes)."""
+        self.integral = 0
+        self.previous_error = 0
+        self.filtered_derivative = 0
+
     def update_gains(self, Kp=None, Ki=None, Kd=None):
         """Update the PID gains dynamically."""
         if Kp is not None:

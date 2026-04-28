@@ -1,36 +1,36 @@
-PHYSICAL_ORDER = ("front_left", "back_left", "back_right", "front_right")
+PHYSICAL_ORDER = ("front", "back", "right", "left")
 
 # Control code uses physical corner order everywhere:
-#     index 0 -> front-left
-#     index 1 -> back-left
-#     index 2 -> back-right
-#     index 3 -> front-right
+#     index 0 -> front
+#     index 1 -> back
+#     index 2 -> right
+#     index 3 -> left
 #
-# Hardware wiring reported from the camera/front view:
-#     front-right -> function generator 1, channel 2
-#     back-right  -> function generator 2, channel 2
-#     front-left  -> function generator 2, channel 1
-#     back-left   -> function generator 1, channel 1
+# Hardware wiring from the side/front view:
+#     front  -> function generator 2, channel 1
+#     back   -> function generator 2, channel 2
+#     right  -> function generator 1, channel 2
+#     left   -> function generator 1, channel 1
 #
 # The function-generator write order is fixed as:
 #     [FG1-CH1, FG1-CH2, FG2-CH1, FG2-CH2]
 CORNER_TO_HW_SLOT = {
-    "back_left": 0,
-    "front_right": 1,
-    "front_left": 2,
-    "back_right": 3,
+    "left": 0,
+    "right": 1,
+    "front": 2,
+    "back": 3,
 }
 
 SIGNAL_LABELS = {
-    1: "front-left",
-    2: "back-left",
-    3: "back-right",
-    4: "front-right",
+    1: "front",
+    2: "back",
+    3: "right",
+    4: "left",
 }
 
 
 def physical_to_hardware(values):
-    """Convert [front-left, back-left, back-right, front-right] into
+    """Convert [front, back, right, left] into
     [FG1-CH1, FG1-CH2, FG2-CH1, FG2-CH2].
     """
     if len(values) != 4:

@@ -2,13 +2,21 @@ import serial
 import time
 import math
 import threading
+import os
 import matplotlib.pyplot as plt
 from collections import deque
 
 SERIAL_PORT = 'COM4'
 BAUD_RATE = 115200
+SERIAL_TIMEOUT = 0.5
+RECONNECT_DELAY = 1.0
+RAW_DEBUG = os.getenv("IMU_RAW_DEBUG", "0").strip().lower() in {"1", "true", "yes"}
 ROLL_OFFSET = 1.38
 PITCH_OFFSET = -3.78
+
+# For filtering
+ROLL_HISTORY = deque(maxlen=10)
+PITCH_HISTORY = deque(maxlen=10)
 
 shared_data_imu = {
     "roll": 0.0,
@@ -25,6 +33,11 @@ def safe_print(message):
         print(message)
     except OSError:
         pass
+
+
+def set_imu_status(status):
+    with data_lock_imu:
+        shared_data_imu["status"] = status
 
 def calculate_acc_roll_pitch(ax, ay, az):
     """
@@ -63,86 +76,94 @@ def imu_thread():
     """
     Thread function to continuously read IMU data and update shared_data.
     """
-    ser = None
-    try:
-        ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=0.2)
-        time.sleep(2)
-        ser.reset_input_buffer()
-        safe_print("IMU thread started. Reading data...")
+    while not stop_event_imu.is_set():
+        ser = None
+        try:
+            set_imu_status(f"Connecting to IMU on {SERIAL_PORT}")
+            ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=SERIAL_TIMEOUT)
+            time.sleep(2)
+            ser.reset_input_buffer()
+            set_imu_status("Waiting for IMU samples")
+            safe_print(f"IMU connected on {SERIAL_PORT}. Reading data...")
 
-        ax = ay = az = 0.0
-        last_print_time = 0.0
-        last_valid_sample_time = time.time()
-        last_invalid_line_time = 0.0
-        startup_debug_lines = 0
-        last_rx_time = time.time()
-        valid_samples = 0
-        invalid_lines = 0
+            last_print_time = 0.0
+            last_valid_sample_time = time.time()
+            last_invalid_line_time = 0.0
+            last_waiting_print_time = 0.0
+            startup_debug_lines = 0
+            valid_samples = 0
+            invalid_lines = 0
 
-        while not stop_event_imu.is_set():
-            bytes_waiting = getattr(ser, "in_waiting", 0)
-            if bytes_waiting <= 0:
+            while not stop_event_imu.is_set():
+                raw_line = ser.readline()
                 now = time.time()
-                with data_lock_imu:
-                    if shared_data_imu["status"] == "OK" and (now - shared_data_imu["last_update"]) > 1.0:
-                        shared_data_imu["status"] = "Waiting for IMU samples"
-                time.sleep(0.01)
-                continue
 
-            line = ser.readline().decode('utf-8', errors='ignore').strip()
-            last_rx_time = time.time()
-            if line and startup_debug_lines < 6:
-                safe_print(f"IMU raw line: {line}")
-                startup_debug_lines += 1
-            acc = parse_arduino_line(line)
-            if acc:
-                valid_samples += 1
-                ax, ay, az = acc
-                roll, pitch = calculate_acc_roll_pitch(ax, ay, az)
-                roll += ROLL_OFFSET
-                pitch += PITCH_OFFSET
-                with data_lock_imu:
-                    shared_data_imu["roll"] = roll
-                    shared_data_imu["pitch"] = pitch
-                    shared_data_imu["last_update"] = time.time()
-                    shared_data_imu["status"] = "OK"
-                last_valid_sample_time = time.time()
-                
-                if time.time() - last_print_time >= 0.5:
-                    safe_print(f"Roll: {roll:.2f}, Pitch: {pitch:.2f}")
-                    last_print_time = time.time()
-            else:
-                invalid_lines += 1
-                now = time.time()
-                if line and (now - last_invalid_line_time) >= 2.0:
-                    safe_print(f"Skipping unrecognized IMU line: {line}")
-                    last_invalid_line_time = now
-                if (now - last_valid_sample_time) >= 2.0:
-                    safe_print(
-                        f"No valid IMU samples received on {SERIAL_PORT}. "
-                        f"bytes_waiting={bytes_waiting}, valid={valid_samples}, invalid={invalid_lines}"
-                    )
+                if not raw_line:
+                    if (now - last_valid_sample_time) > 1.0:
+                        set_imu_status(f"Waiting for IMU samples for {now - last_valid_sample_time:.1f}s")
+                        if (now - last_waiting_print_time) >= 2.0:
+                            safe_print(
+                                f"IMU waiting on {SERIAL_PORT}: no serial line for "
+                                f"{now - last_valid_sample_time:.1f}s"
+                            )
+                            last_waiting_print_time = now
+                    continue
+
+                line = raw_line.decode('utf-8', errors='ignore').strip()
+                if RAW_DEBUG and line and startup_debug_lines < 20:
+                    safe_print(f"IMU raw line: {line}")
+                    startup_debug_lines += 1
+
+                acc = parse_arduino_line(line)
+                if acc:
+                    valid_samples += 1
+                    ax, ay, az = acc
+                    roll, pitch = calculate_acc_roll_pitch(ax, ay, az)
+                    roll += ROLL_OFFSET
+                    pitch += PITCH_OFFSET
+                    ROLL_HISTORY.append(roll)
+                    PITCH_HISTORY.append(pitch)
+                    filtered_roll = sum(ROLL_HISTORY) / len(ROLL_HISTORY)
+                    filtered_pitch = sum(PITCH_HISTORY) / len(PITCH_HISTORY)
                     with data_lock_imu:
-                        shared_data_imu["status"] = (
+                        shared_data_imu["roll"] = filtered_roll
+                        shared_data_imu["pitch"] = filtered_pitch
+                        shared_data_imu["last_update"] = time.time()
+                        shared_data_imu["status"] = "OK"
+                    last_valid_sample_time = time.time()
+
+                    if time.time() - last_print_time >= 0.5:
+                        safe_print(f"Roll: {filtered_roll:.2f}, Pitch: {filtered_pitch:.2f}")
+                        last_print_time = time.time()
+                else:
+                    invalid_lines += 1
+                    if line and (now - last_invalid_line_time) >= 2.0:
+                        safe_print(f"Skipping unrecognized IMU line: {line}")
+                        last_invalid_line_time = now
+                    if (now - last_valid_sample_time) >= 2.0:
+                        set_imu_status(
                             f"No valid IMU samples for {now - last_valid_sample_time:.1f}s "
-                            f"(invalid={invalid_lines})"
+                            f"(valid={valid_samples}, invalid={invalid_lines})"
                         )
-                    last_valid_sample_time = now
-    except serial.SerialException as e:
-        with data_lock_imu:
-            shared_data_imu["status"] = f"Serial error: {e}"
-        safe_print(f"Serial error: {e}")
-    except Exception as e:
-        with data_lock_imu:
-            shared_data_imu["status"] = f"IMU thread exception: {type(e).__name__}: {e}"
-        safe_print(f"IMU thread exception: {type(e).__name__}: {e}")
-    finally:
-        if ser is not None and ser.is_open:
-            ser.close()
-        with data_lock_imu:
-            if shared_data_imu["status"] in {"OK", "Waiting for IMU samples"}:
-                shared_data_imu["status"] = "IMU stopped"
-        safe_print("IMU thread stopped.")
+        except serial.SerialException as e:
+            set_imu_status(f"Serial error: {e}")
+            safe_print(f"IMU serial error: {e}")
+        except OSError as e:
+            set_imu_status(f"IMU OS error: {e}")
+            safe_print(f"IMU OS error: {e}")
+        except Exception as e:
+            set_imu_status(f"IMU thread exception: {type(e).__name__}: {e}")
+            safe_print(f"IMU thread exception: {type(e).__name__}: {e}")
+        finally:
+            if ser is not None and ser.is_open:
+                ser.close()
+
+        if not stop_event_imu.is_set():
+            safe_print(f"Retrying IMU connection in {RECONNECT_DELAY:.1f}s...")
+            time.sleep(RECONNECT_DELAY)
+
+    set_imu_status("IMU stopped")
+    safe_print("IMU thread stopped.")
 
 
 def collect_imu_data(duration_seconds=15):
