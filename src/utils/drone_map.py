@@ -6,19 +6,19 @@ PHYSICAL_ORDER = ("front", "back", "right", "left")
 #     index 2 -> right
 #     index 3 -> left
 #
-# Hardware wiring from the side/front view:
-#     front  -> function generator 2, channel 1
-#     back   -> function generator 2, channel 2
-#     right  -> function generator 1, channel 2
-#     left   -> function generator 1, channel 1
+# Hardware wiring (verified 2026-04-30, looking from front camera):
+#     back   -> FG1 channel 1
+#     front  -> FG1 channel 2
+#     left   -> FG2 channel 1
+#     right  -> FG2 channel 2
 #
 # The function-generator write order is fixed as:
 #     [FG1-CH1, FG1-CH2, FG2-CH1, FG2-CH2]
 CORNER_TO_HW_SLOT = {
-    "left": 0,
-    "right": 1,
-    "front": 2,
-    "back": 3,
+    "back":  0,   # FG1 CH1
+    "front": 1,   # FG1 CH2
+    "left":  2,   # FG2 CH1
+    "right": 3,   # FG2 CH2
 }
 
 SIGNAL_LABELS = {

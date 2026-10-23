@@ -1,6 +1,6 @@
 import win32api
-"""Manual movement profiles in physical corner order:
-    [front-left, back-left, back-right, front-right]
+"""Manual movement profiles in physical side order:
+    [front, back, right, left]
 """
 
 # def tilt_drone(voltage, initial_voltage):
@@ -62,33 +62,25 @@ def tilt_drone(voltage, initial_voltage):
     Return to the original stable position when no keys are pressed.
     """
     updated_voltage = initial_voltage.copy()
-    max_v = 1.2
-    low_v = 0.95
+    max_v = 1.5
+    low_v = 0.6
     high_v = max_v
 
-    if win32api.GetKeyState(ord('W')) < 0:  # Forward: lower front [0,3], raise back [1,2]
-        updated_voltage[0] = low_v
-        updated_voltage[1] = high_v
+    if win32api.GetKeyState(ord('W')) < 0:  # Forward: raise right, lower left
         updated_voltage[2] = high_v
         updated_voltage[3] = low_v
 
-    elif win32api.GetKeyState(ord('S')) < 0:  # Backward: raise front [0,3], lower back [1,2]
-        updated_voltage[0] = high_v
-        updated_voltage[1] = low_v
+    elif win32api.GetKeyState(ord('S')) < 0:  # Backward: lower right, raise left
         updated_voltage[2] = low_v
         updated_voltage[3] = high_v
 
-    elif win32api.GetKeyState(ord('A')) < 0:  # Left: raise left [0,1], lower right [2,3]
+    elif win32api.GetKeyState(ord('A')) < 0:  # Left: raise front, lower back
         updated_voltage[0] = high_v
-        updated_voltage[1] = high_v
-        updated_voltage[2] = low_v
-        updated_voltage[3] = low_v
+        updated_voltage[1] = low_v
 
-    elif win32api.GetKeyState(ord('D')) < 0:  # Right: lower left [0,1], raise right [2,3]
+    elif win32api.GetKeyState(ord('D')) < 0:  # Right: lower front, raise back
         updated_voltage[0] = low_v
-        updated_voltage[1] = low_v
-        updated_voltage[2] = high_v
-        updated_voltage[3] = high_v
+        updated_voltage[1] = high_v
 
     elif win32api.GetKeyState(ord('Q')) < 0:  # Up: increase all actuators together
         for i in range(4):

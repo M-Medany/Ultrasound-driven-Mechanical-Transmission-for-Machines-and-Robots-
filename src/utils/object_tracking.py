@@ -1,10 +1,12 @@
 import cv2 as cv
 import os
 import threading
-import time  # Add import for time module
-import win32api  # Add import for win32api
-import win32gui  # Add import for win32gui
-from mpu_imu import shared_data_imu, data_lock_imu  # Add this import
+import time
+import win32api
+import win32gui
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from mpu_imu import shared_data_imu, data_lock_imu
 
 shared_data = {
     "diff_x": 0,
@@ -15,7 +17,118 @@ shared_data = {
     "target_selected": False,
 }
 data_lock = threading.Lock()
-stop_event = threading.Event()  # Event to signal termination
+stop_event = threading.Event()
+
+# Updated by main.py each control tick (actual Vpp values, ×15 applied when displayed)
+shared_voltage = {"front": 0.0, "back": 0.0, "right": 0.0, "left": 0.0}
+voltage_lock = threading.Lock()
+
+_ARIAL_PATH = r"C:\Windows\Fonts\arial.ttf"
+_font_cache = {}
+
+
+def _get_arial(size):
+    if size not in _font_cache:
+        try:
+            _font_cache[size] = ImageFont.truetype(_ARIAL_PATH, size)
+        except OSError:
+            _font_cache[size] = ImageFont.load_default()
+    return _font_cache[size]
+
+
+def _draw_voltage_bar(draw, lx, ly, bar_w, bar_h, fill_ratio, label, font):
+    """Draw a horizontal voltage bar with | stripes (PIL version for saved images)."""
+    EMPTY   = (50,  50,  50)
+    FILLED  = (0,  200,  80)
+    STRIPE  = (0,  130,  50)
+    OUTLINE = (160, 160, 160)
+    WHITE   = (255, 255, 255)
+
+    # Label left of bar
+    draw.text((lx, ly), label, font=font, fill=WHITE)
+    bx = lx + 52
+
+    # Empty background
+    draw.rectangle([bx, ly, bx + bar_w, ly + bar_h], fill=EMPTY, outline=OUTLINE, width=1)
+
+    # Filled portion (grows left to right)
+    filled_w = int(bar_w * fill_ratio)
+    if filled_w > 0:
+        draw.rectangle([bx + 1, ly + 1, bx + filled_w, ly + bar_h - 1], fill=FILLED)
+        # | stripes inside filled area
+        x = bx + 4
+        while x < bx + filled_w - 1:
+            draw.line([(x, ly + 2), (x, ly + bar_h - 2)], fill=STRIPE, width=1)
+            x += 5
+
+
+def _draw_save_frame(frame, fps, roll, pitch):
+    """Render Arial text + horizontal voltage bars onto frame for saving."""
+    MIN_V = 1.0
+    MAX_V = 1.5
+    BAR_W, BAR_H = 140, 15
+    ROW_H = 28
+    FONT_SIZE = 24
+
+    with voltage_lock:
+        volts = {k: v for k, v in shared_voltage.items()}
+
+    def fill(name):
+        v = volts.get(name, 0.0)
+        if v <= 0:
+            return 0.0
+        return max(0.0, min(1.0, (v - MIN_V) / (MAX_V - MIN_V)))
+
+    pil_img = Image.fromarray(cv.cvtColor(frame, cv.COLOR_BGR2RGB))
+    draw = ImageDraw.Draw(pil_img)
+    tf = _get_arial(FONT_SIZE)
+    lf = _get_arial(20)
+
+    draw.text((10,  5), f"Roll:  {round(roll)} deg",  font=tf, fill=(255, 200,   0))
+    draw.text((10, 36), f"Pitch: {round(pitch)} deg", font=tf, fill=(255, 200,   0))
+
+    y0 = 74
+    for i, name in enumerate(("front", "back", "right", "left")):
+        _draw_voltage_bar(draw, 10, y0 + i * ROW_H, BAR_W, BAR_H,
+                          fill(name), name.capitalize(), lf)
+
+    frame[:] = cv.cvtColor(np.array(pil_img), cv.COLOR_RGB2BGR)
+
+
+def _draw_cv_bars(frame, volts):
+    """Draw 4 horizontal green voltage bars below Roll/Pitch (OpenCV, live display)."""
+    MIN_V, MAX_V = 1.0, 1.5
+    BAR_W, BAR_H = 120, 13
+    ROW_H  = 22
+    LBL_X  = 10
+    BAR_X  = 62
+    Y0     = 90
+    EMPTY  = (50,  50,  50)
+    FILLED = (0,  180,  60)
+    STRIPE = (0,  110,  40)
+    OUTLN  = (160, 160, 160)
+    WHITE  = (255, 255, 255)
+
+    def fill(name):
+        v = volts.get(name, 0.0)
+        if v <= 0:
+            return 0.0
+        return max(0.0, min(1.0, (v - MIN_V) / (MAX_V - MIN_V)))
+
+    for i, name in enumerate(("front", "back", "right", "left")):
+        by = Y0 + i * ROW_H
+        cv.putText(frame, name.capitalize(), (LBL_X, by + BAR_H),
+                   cv.FONT_HERSHEY_SIMPLEX, 0.42, WHITE, 1)
+        bx = BAR_X
+        cv.rectangle(frame, (bx, by), (bx + BAR_W, by + BAR_H), EMPTY, -1)
+        cv.rectangle(frame, (bx, by), (bx + BAR_W, by + BAR_H), OUTLN, 1)
+        fw = int(BAR_W * fill(name))
+        if fw > 0:
+            cv.rectangle(frame, (bx + 1, by + 1), (bx + fw, by + BAR_H - 1), FILLED, -1)
+            x = bx + 4
+            while x < bx + fw - 1:
+                cv.line(frame, (x, by + 2), (x, by + BAR_H - 2), STRIPE, 1)
+                x += 5
 
 
 def _backend_options(preferred_backend):
@@ -34,10 +147,6 @@ def _backend_options(preferred_backend):
 
 
 def _open_camera(camera_index=-1, preferred_backend="auto", strict_index=False):
-    """
-    Try a preferred camera index first, then scan a small range of indices.
-    Returns an opened VideoCapture and the selected index.
-    """
     candidate_indices = []
     if camera_index is not None and camera_index >= 0:
         candidate_indices.append(camera_index)
@@ -94,22 +203,22 @@ def create_tracker():
         return cv.legacy.TrackerKCF_create(), "legacy KCF"
     raise AttributeError("No supported OpenCV tracker is available in this environment.")
 
+
 def selectPoint(selected_point, window_name="Frame"):
     def mouse_callback(event, x, y, flags, param):
-        if event == cv.EVENT_LBUTTONDOWN:  # Left mouse button click
+        if event == cv.EVENT_LBUTTONDOWN:
             selected_point[0] = (x, y)
             print(f"Selected point: {selected_point[0]}")
     cv.setMouseCallback(window_name, mouse_callback)
+
 
 def drawBox(frame, bbox):
     x, y, w, h = [int(v) for v in bbox]
     cv.rectangle(frame, (x, y), (x+w, y+h), (255, 0, 255), 2, 1)
     return x, y, w, h
 
+
 def get_direction():
-    """
-    Determine the direction of movement based on key presses.
-    """
     direction = []
     if win32api.GetKeyState(ord('W')) < 0:
         direction.append("Forward")
@@ -124,6 +233,8 @@ def get_direction():
 
 def _timestamp_label():
     return time.strftime("%Y%m%d_%H%M%S")
+
+
 
 def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame", experiment_dir=None):
     if shared_data_dict is None:
@@ -222,19 +333,16 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
             out = None
     os.makedirs(image_output_dir, exist_ok=True)
 
-    selected_point = [None]  # Use a mutable container to allow updates
-    prev_time = time.time()  # Initialize previous time for FPS calculation
+    selected_point = [None]
+    prev_time = time.time()
     saved_image_count = 0
     last_save_time = 0.0
 
-    # Register mouse callback once after window is created
     cv.namedWindow(window_name)
-    # Position the window
     if "Camera 1" in window_name:
         win32gui.MoveWindow(win32gui.FindWindow(None, window_name), 0, 0, 640, 480, True)
     elif "Camera 2" in window_name:
         win32gui.MoveWindow(win32gui.FindWindow(None, window_name), 640, 0, 640, 480, True)
-    # selectPoint(selected_point)  # Remove this line
 
     while not stop_event.is_set():
         success, frame = cap.read()
@@ -242,40 +350,32 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
             print("Failed to read from camera.")
             break
 
-        curr_time = time.time()
+        # Pristine copy — no tracking overlays, used for saved images
+        clean_frame = frame.copy()
 
+        curr_time = time.time()
+        fps = 1 / (curr_time - prev_time)
+        prev_time = curr_time
 
         if out is not None:
             out.write(frame)
 
-        # Calculate FPS
-        fps = 1 / (curr_time - prev_time)
-        prev_time = curr_time
-
-        # Display FPS on the frame
-        cv.putText(frame, f"FPS: {fps:.2f}", (10, 30), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2)
-        # cv.putText(frame, f"Resolution: {frame.shape[1]}x{frame.shape[0]}", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
-
-        # Determine the current direction
-        direction = get_direction()
-        # cv.putText(frame, f"Movement: {direction}", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2)
-        # cv.putText(frame, "B: ROI  Click: target  P: save image  ESC: quit", (10, 270), cv.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
-
-        # Get roll and pitch from IMU and display on frame
+        # IMU data
         with data_lock_imu:
             roll = shared_data_imu.get("roll", 0.0)
             pitch = shared_data_imu.get("pitch", 0.0)
-            imu_last_update = shared_data_imu.get("last_update", 0.0)
-            imu_status = shared_data_imu.get("status", "Unknown")
-        imu_age = time.time() - imu_last_update if imu_last_update else float("inf")
-        cv.putText(frame, f"Roll: {round(roll)} deg", (10, 60), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
-        cv.putText(frame, f"Pitch: {round(pitch)} deg", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 200, 255), 2)
-        # cv.putText(frame, f"IMU age: {imu_age:.1f}s", (10, 210), cv.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
-        # cv.putText(frame, f"IMU status: {imu_status[:60]}", (10, 240), cv.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1)
+
+        # Live display overlays (cv.putText — fast, Hershey font)
+        cv.putText(frame, f"FPS: {fps:.1f}",          (10, 25),  cv.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0),    2)
+        cv.putText(frame, f"Roll:  {round(roll)} deg", (10, 55),  cv.FONT_HERSHEY_SIMPLEX, 0.70, (0, 200, 255), 2)
+        cv.putText(frame, f"Pitch: {round(pitch)} deg",(10, 85),  cv.FONT_HERSHEY_SIMPLEX, 0.70, (0, 200, 255), 2)
+        with voltage_lock:
+            volts_snapshot = {k: v for k, v in shared_voltage.items()}
+        _draw_cv_bars(frame, volts_snapshot)
 
         key = cv.waitKey(2) & 0xFF
 
-        # Press 'b' to select ROI (box) for tracking
+        # Press 'b' to select ROI for tracking
         if key == ord("b") or key == ord("B"):
             print("Select ROI for tracking.")
             candidate_bbox = selectROI(frame.copy(), window_name)
@@ -304,6 +404,7 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
                     with data_lock:
                         shared_data_dict["tracking_active"] = False
 
+        # Tracking overlays drawn on display frame only (NOT on clean_frame)
         if tracker is not None and selecting_box:
             success, bbox = tracker.update(frame)
             if success:
@@ -332,9 +433,7 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
                 else:
                     with data_lock:
                         shared_data_dict["target_selected"] = False
-                    # cv.putText(frame, "No point selected", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
             else:
-                # cv.putText(frame, "Tracking Failed", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 0, 255), 2)
                 with data_lock:
                     shared_data_dict["diff_x"] = 0
                     shared_data_dict["diff_y"] = 0
@@ -342,37 +441,34 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
                 tracker = None
                 bbox = None
                 selecting_box = False
-        # else:
-        #     # cv.putText(frame, "Press 'b' to select a bounding box", (10, 90), cv.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 255), 2)
 
-        annotated_frame = frame.copy()
-
-        if curr_time - last_save_time >= 1.0:  # Save image every 1 second
+        # Saved image: clean frame + Arial overlays, no tracking
+        if curr_time - last_save_time >= 0.1:
+            save_frame = clean_frame.copy()
+            _draw_save_frame(save_frame, fps, roll, pitch)
             image_path = os.path.join(image_output_dir, f"frame_{_timestamp_label()}_{saved_image_count:06d}.png")
-            if cv.imwrite(image_path, annotated_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
+            if cv.imwrite(image_path, save_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
                 saved_image_count += 1
                 last_save_time = curr_time
 
+        # 'P' key: manual save
         if key == ord("p") or key == ord("P"):
+            save_frame = clean_frame.copy()
+            _draw_save_frame(save_frame, fps, roll, pitch)
             image_path = os.path.join(image_output_dir, f"frame_{_timestamp_label()}_{saved_image_count:03d}.png")
-            if cv.imwrite(image_path, annotated_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
+            if cv.imwrite(image_path, save_frame, [cv.IMWRITE_PNG_COMPRESSION, 0]):
                 saved_image_count += 1
                 print(f"Saved image to {image_path}")
             else:
                 print(f"Failed to save image to {image_path}")
 
-        # Display the frame
-        cv.imshow(window_name, annotated_frame)
-
-        # Ensure mouse callback is always set after imshow
+        cv.imshow(window_name, frame)
         selectPoint(selected_point, window_name)
 
-        # Exit on ESC key
-        if key == 27:  # ESC key
+        if key == 27:
             stop_event.set()
             break
 
-        # Yield a little time back to the IMU thread on busy systems.
         time.sleep(0.002)
 
     if out is not None:
@@ -380,6 +476,7 @@ def object_tracking(camera_index=-1, shared_data_dict=None, window_name="Frame",
         print(f"Video saved to {video_output_path}")
     cap.release()
     cv.destroyAllWindows()
+
 
 if __name__ == "__main__":
     object_tracking()

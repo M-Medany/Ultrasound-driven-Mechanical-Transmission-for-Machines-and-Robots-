@@ -9,7 +9,8 @@ from collections import deque
 SERIAL_PORT = 'COM4'
 BAUD_RATE = 115200
 SERIAL_TIMEOUT = 0.5
-RECONNECT_DELAY = 1.0
+RECONNECT_DELAY  = 0.5   # seconds to wait before retrying connection
+NO_DATA_TIMEOUT  = 3.0   # seconds of silence → close and reopen port to reset Arduino
 RAW_DEBUG = os.getenv("IMU_RAW_DEBUG", "0").strip().lower() in {"1", "true", "yes"}
 ROLL_OFFSET = 1.38
 PITCH_OFFSET = -3.78
@@ -81,7 +82,7 @@ def imu_thread():
         try:
             set_imu_status(f"Connecting to IMU on {SERIAL_PORT}")
             ser = serial.Serial(SERIAL_PORT, BAUD_RATE, timeout=SERIAL_TIMEOUT)
-            time.sleep(2)
+            time.sleep(1.0)   # Arduino needs ~1s to finish booting after DTR reset
             ser.reset_input_buffer()
             set_imu_status("Waiting for IMU samples")
             safe_print(f"IMU connected on {SERIAL_PORT}. Reading data...")
@@ -99,14 +100,19 @@ def imu_thread():
                 now = time.time()
 
                 if not raw_line:
-                    if (now - last_valid_sample_time) > 1.0:
-                        set_imu_status(f"Waiting for IMU samples for {now - last_valid_sample_time:.1f}s")
+                    silent_for = now - last_valid_sample_time
+                    if silent_for > 1.0:
+                        set_imu_status(f"Waiting for IMU samples for {silent_for:.1f}s")
                         if (now - last_waiting_print_time) >= 2.0:
                             safe_print(
-                                f"IMU waiting on {SERIAL_PORT}: no serial line for "
-                                f"{now - last_valid_sample_time:.1f}s"
+                                f"IMU waiting on {SERIAL_PORT}: no serial line for {silent_for:.1f}s"
                             )
                             last_waiting_print_time = now
+                    if silent_for > NO_DATA_TIMEOUT:
+                        safe_print(
+                            f"IMU: {silent_for:.1f}s of silence — closing port to reset Arduino"
+                        )
+                        break   # exits inner loop → finally closes ser → outer loop reconnects
                     continue
 
                 line = raw_line.decode('utf-8', errors='ignore').strip()

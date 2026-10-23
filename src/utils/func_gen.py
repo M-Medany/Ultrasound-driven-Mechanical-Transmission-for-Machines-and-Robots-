@@ -7,6 +7,8 @@ from utils.keyboard import key_up, key_down, win32api
 DEVICE_MIN_AMPLITUDE_VPP = 0.002
 OUTPUT_ENABLE_STAGGER_SECONDS = 1.0
 _last_output_states_hw = ["OFF", "OFF", "OFF", "OFF"]
+_last_frequency_hw     = [None, None, None, None]
+_last_voltage_hw       = [None, None, None, None]
 
 
 def _safe_output_off(channels):
@@ -17,21 +19,19 @@ def _safe_output_off(channels):
             pass
 
 
-def _configure_channel(channel, frequency, amplitude):
-    channel.set_frequency(frequency)
-    channel.set_amplitude(max(amplitude, DEVICE_MIN_AMPLITUDE_VPP))
-
-
 def setFreqVoltPID(fgen_1, fgen_2, frequency: list, voltage: list, output_states: list):
     """Apply physical-corner values to the wired function-generator channels.
 
     The input order is always:
         [front, back, right, left]
+
+    Only writes to hardware when a value has actually changed, cutting VISA
+    round-trips from 8 per call down to only the changed channels.
     """
     frequency_hw = physical_to_hardware(frequency)
     voltage_hw = physical_to_hardware(voltage)
     output_states_hw = physical_to_hardware(output_states)
-    global _last_output_states_hw
+    global _last_output_states_hw, _last_frequency_hw, _last_voltage_hw
 
     channels = [fgen_1.ch1, fgen_1.ch2, fgen_2.ch1, fgen_2.ch2]
     desired_states_hw = [
@@ -40,8 +40,14 @@ def setFreqVoltPID(fgen_1, fgen_2, frequency: list, voltage: list, output_states
     ]
 
     try:
-        for channel, freq, amp in zip(channels, frequency_hw, voltage_hw):
-            _configure_channel(channel, freq, amp)
+        for i, (channel, freq, amp) in enumerate(zip(channels, frequency_hw, voltage_hw)):
+            clamped_amp = max(amp, DEVICE_MIN_AMPLITUDE_VPP)
+            if freq != _last_frequency_hw[i]:
+                channel.set_frequency(freq)
+                _last_frequency_hw[i] = freq
+            if clamped_amp != _last_voltage_hw[i]:
+                channel.set_amplitude(clamped_amp)
+                _last_voltage_hw[i] = clamped_amp
 
         for channel, desired_state in zip(channels, desired_states_hw):
             if desired_state == "OFF":
@@ -65,6 +71,8 @@ def setFreqVoltPID(fgen_1, fgen_2, frequency: list, voltage: list, output_states
     except Exception:
         _safe_output_off(channels)
         _last_output_states_hw = ["OFF", "OFF", "OFF", "OFF"]
+        _last_frequency_hw     = [None, None, None, None]
+        _last_voltage_hw       = [None, None, None, None]
         raise
 
 

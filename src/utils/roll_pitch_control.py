@@ -1,103 +1,99 @@
-MAX_V = 1.2
-MIN_V = 0.95
+MAX_V = 1.5
+MIN_V = 0.6
+MAX_STABILITY_CORRECTION = 0.25
 
 
-def pitch_roll_stability(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE):
+def _clamp(value, min_value=MIN_V, max_value=MAX_V):
+    return max(min(value, max_value), min_value)
+
+
+def _limited_pid(pid, error, imu_dt):
+    output = pid.compute(error, imu_dt)
+    return max(min(output, MAX_STABILITY_CORRECTION), -MAX_STABILITY_CORRECTION)
+
+
+def pitch_roll_stability(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE, base_voltage=None):
     """
     Keep the drone level using IMU roll/pitch feedback.
-    Increasing amplitude on one wing lifts it; decreasing lowers it.
 
-    Actuator layout:
-        0 (front-left)   3 (front-right)
-        1 (back-left)    2 (back-right)
+    Actuator order is [front, back, right, left].
 
-    Roll > 0: right side low  → raise right [2,3], lower left [0,1]
-    Roll < 0: left side low   → raise left  [0,1], lower right [2,3]
-    Pitch > 0: back side low  → raise back  [1,2], lower front [0,3]
-    Pitch < 0: front side low → raise front [0,3], lower back  [1,2]
+    Roll > 0: right side low -> raise right, lower left.
+    Roll < 0: left side low -> raise left, lower right.
+    Pitch > 0: back side low -> raise back, lower front.
+    Pitch < 0: front side low -> raise front, lower back.
     """
-    for i, pid in enumerate(pid_controllers):
-        if abs(roll) > TOLERANCE:
-            if roll > 0:  # right side low: raise right, lower left
-                if i in [0, 1]:
-                    pid_output = pid.compute(roll, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
-                elif i in [2, 3]:
-                    pid_output = pid.compute(roll, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-            elif roll < 0:  # left side low: raise left, lower right
-                if i in [0, 1]:
-                    pid_output = pid.compute(-roll, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                elif i in [2, 3]:
-                    pid_output = pid.compute(-roll, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
+    base = base_voltage if base_voltage is not None else Voltage
 
-        if abs(pitch) > TOLERANCE:
-            if pitch > 0:  # back side low: raise back, lower front
-                if i in [0, 3]:
-                    pid_output = pid.compute(pitch, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
-                elif i in [1, 2]:
-                    pid_output = pid.compute(pitch, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-            elif pitch < 0:  # front side low: raise front, lower back
-                if i in [0, 3]:
-                    pid_output = pid.compute(-pitch, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                elif i in [1, 2]:
-                    pid_output = pid.compute(-pitch, imu_dt)
-                    Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
+    if abs(roll) > TOLERANCE:
+        roll_correction = _limited_pid(pid_controllers[0], roll, imu_dt)
+    else:
+        pid_controllers[0].reset()
+        roll_correction = 0.0
+
+    if abs(pitch) > TOLERANCE:
+        pitch_correction = _limited_pid(pid_controllers[1], pitch, imu_dt)
+    else:
+        pid_controllers[1].reset()
+        pitch_correction = 0.0
+
+    roll_mix = [0.0, 0.0, roll_correction, -roll_correction]
+    pitch_mix = [-pitch_correction, pitch_correction, 0.0, 0.0]
+
+    for i in range(4):
+        Voltage[i] = _clamp(base[i] + roll_mix[i] + pitch_mix[i])
+
 
 def pitch_roll_movement(Voltage, roll, pitch, pid_controllers, imu_dt, TOLERANCE, direction):
     """
-    Move the drone in a specified direction by setting a target roll/pitch of ±60 degrees
-    and applying PID control toward that target.
+    Move the drone in a specified direction by setting a target roll/pitch of +/-60 degrees.
+
+    Actuator order is [front, back, right, left].
     """
     target_roll = 0
     target_pitch = 0
-    if direction == 'forward':
+    if direction == "forward":
         target_pitch = -60
-    elif direction == 'backward':
+    elif direction == "backward":
         target_pitch = 60
-    elif direction == 'left':
+    elif direction == "left":
         target_roll = -60
-    elif direction == 'right':
+    elif direction == "right":
         target_roll = 60
 
     for i, pid in enumerate(pid_controllers):
         if target_roll != 0:
             error = target_roll - roll
             if abs(error) > TOLERANCE:
-                if target_roll < 0:  # moving left: lower left [0,1], raise right [2,3]
-                    if i in [0, 1]:
+                if target_roll < 0:  # moving left: lower right, raise left
+                    if i == 2:
                         pid_output = pid.compute(-error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
-                    elif i in [2, 3]:
+                        Voltage[i] = _clamp(Voltage[i] - pid_output)
+                    elif i == 3:
                         pid_output = pid.compute(-error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                elif target_roll > 0:  # moving right: raise left [0,1], lower right [2,3]
-                    if i in [0, 1]:
+                        Voltage[i] = _clamp(Voltage[i] + pid_output)
+                elif target_roll > 0:  # moving right: raise right, lower left
+                    if i == 2:
                         pid_output = pid.compute(error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                    elif i in [2, 3]:
+                        Voltage[i] = _clamp(Voltage[i] + pid_output)
+                    elif i == 3:
                         pid_output = pid.compute(error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
+                        Voltage[i] = _clamp(Voltage[i] - pid_output)
 
         if target_pitch != 0:
             error = target_pitch - pitch
             if abs(error) > TOLERANCE:
-                if target_pitch < 0:  # moving forward: lower front [0,3], raise back [1,2]
-                    if i in [0, 3]:
+                if target_pitch < 0:  # moving forward: lower front, raise back
+                    if i == 0:
                         pid_output = pid.compute(-error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
-                    elif i in [1, 2]:
+                        Voltage[i] = _clamp(Voltage[i] - pid_output)
+                    elif i == 1:
                         pid_output = pid.compute(-error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                elif target_pitch > 0:  # moving backward: raise front [0,3], lower back [1,2]
-                    if i in [0, 3]:
+                        Voltage[i] = _clamp(Voltage[i] + pid_output)
+                elif target_pitch > 0:  # moving backward: raise front, lower back
+                    if i == 0:
                         pid_output = pid.compute(error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] + pid_output, MAX_V), MIN_V)
-                    elif i in [1, 2]:
+                        Voltage[i] = _clamp(Voltage[i] + pid_output)
+                    elif i == 1:
                         pid_output = pid.compute(error, imu_dt)
-                        Voltage[i] = max(min(Voltage[i] - pid_output, MAX_V), MIN_V)
+                        Voltage[i] = _clamp(Voltage[i] - pid_output)

@@ -26,6 +26,8 @@ class RunLogger:
                 "diff_y",
                 "roll",
                 "pitch",
+                "roll_rel",
+                "pitch_rel",
                 "imu_status",
                 "freq_front",
                 "freq_back",
