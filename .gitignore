@@ -1,8 +1,6 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .pytest_cache/
 .mypy_cache/
 
@@ -18,18 +16,18 @@ myenv/
 .DS_Store
 Thumbs.db
 
-# Local experiment outputs
+# Output of the control and calibration scripts
+/balance_results/
+/src/balance_results/
+experiments/
 captures/
 recordings/
-*.avi
-*.png
-*.jpg
-*.jpeg
-*.csv
+camera_motion_probe_log.csv
+frequency_position_graph.png
+imu_plot.png
+imu_live_plot.png
+test.avi
 
-# Hardware / local runtime overrides
+# Local settings
 .env
 .env.*
-
-# Large local model weights
-src/utils/dnn_model/*.weights

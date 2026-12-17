@@ -1,3 +1,0 @@
-# the repository ignores *.csv and *.png; the data and figures here are tracked
-!*.csv
-!*.png
