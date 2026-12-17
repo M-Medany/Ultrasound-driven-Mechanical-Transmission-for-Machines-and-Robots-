@@ -87,4 +87,6 @@ The reference to the accompanying paper will be added here once it is published.
 
 ## License
 
-The code is released under the [MIT License](LICENSE). `src/utils/tektronix_func_gen.py` is a modified copy of [tektronix-func-gen](https://github.com/asvela/tektronix-func-gen) by Andreas Svela, used under the MIT License included in that file.
+Copyright (C) 2026 Mahmoud Medany and contributors.
+
+The code is released under the [GNU General Public License v3.0](LICENSE). `src/utils/tektronix_func_gen.py` is a modified copy of [tektronix-func-gen](https://github.com/asvela/tektronix-func-gen) by Andreas Svela, used under the MIT License included in that file.
