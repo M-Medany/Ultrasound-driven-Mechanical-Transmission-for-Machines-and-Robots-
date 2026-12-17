@@ -9,7 +9,7 @@
 | `resonance/` | Frequency sweeps of individual transducers; `SUMMARY.csv` lists every peak |
 | `run_logs/` | 58 drone controller logs, 14-15 April 2026; `INDEX.csv` describes each |
 | `balance/` | Three balance runs, 20 April 2026 |
-| `pid_tuning/` | Plots and notes from early PID tests |
+| `pid_tuning/` | Plots from early PID tests |
 
 Not in the repository because of size: 53 earlier drone runs and the original PNG images (kept in `D:/Experiments HIFU`), raw test frames (about 12 GB), balance-run images (690 MB) and PID test videos (74 MB).
 

@@ -1,2 +1,0 @@
-As soon as the drone touches the water, tracking fails.
-For some reason actuators 4 and 3 seem to lift much slower than 1 and 2. The PID constants need to be tuned individually for each of them.
