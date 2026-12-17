@@ -1,10 +1,27 @@
 # Ultrasound-Activated Multifunctional Amphibious Robotic Vehicles
 
-Code and data for macroscale robots driven by streaming jets from high-intensity focused ultrasound (HIFU): a wheeled amphibious vehicle and a four-transducer underwater drone.
+Code and data for the manuscript *Ultrasound-driven Mechanical Transmission for Machines and Robots*: machines and robots powered by high-intensity focused ultrasound (HIFU), including wheeled vehicles and a four-thruster submersible.
 
-Ultrasound actuation has revolutionized microscale robotics, yet macroscale ultrasound actuation remains underdeveloped because of fundamental scaling limitations. Here, HIFU-generated streaming jets turn gears, converting linear acoustic momentum into rotational torque. This decouples actuation efficiency from object size and enables millimeter- to centimeter-scale robotic systems, including a wireless centrifugal pump, a soft gripper and an amphibious vehicle.
+## About the paper
 
-![Two cameras and an IMU feed a PC controller, which sets the drive amplitude of four HIFU transducers](figures/camera_imu_setup_preview.png)
+Conventional machines carry power from a motor to where it is needed through gears, belts and shafts. The paper shows that focused ultrasound can supply that power without contact, for places where cables, pneumatic lines or drive shafts are impractical, such as sealed fluid-handling devices, untethered robots and implants.
+
+A focused ultrasound beam in water gives two mechanical outputs:
+
+- **Thrust.** The beam drives a jet of liquid, and the reaction force pushes the transducer the other way. A transducer therefore works as a thruster with no moving parts.
+- **Rotation.** A beam aimed to one side of the axis of a submerged gear loads the gear unevenly and turns it. The side of the offset sets the direction of rotation and its size sets the speed; a beam aimed at the axis gives no rotation. The gear is a passive 3D-printed part with no wires, magnets or drive shaft.
+
+Compound gears then carry the rotation to other parts of the machine, where the gear ratio sets speed and torque. The work is done away from the ultrasound beam, and can be done outside the water. One actuation method can therefore serve several functions, each set by the mechanical design.
+
+The paper demonstrates this with:
+
+- a single gear that mixes liquid, a two-finger gripper and a pump whose rotor is driven through its housing;
+- an underwater wheeled vehicle with two gear trains, steered by driving the left and right sides unequally;
+- a submersible with four ultrasound thrusters, which ascends, moves sideways and hovers under feedback from two cameras and an inertial measurement unit;
+- a remotely operated vehicle that combines the four thrusters, the gear-driven wheels and a plug-in pump module;
+- a wheeled vehicle that drives on dry land, in which a gear in a small water-filled chamber turns wheels outside the water.
+
+This repository holds the control software of the submersible, which the code calls the drone, the speed analysis of the wheeled vehicle and the submersible, and the electrical and rotational characterization of the transducers and gears. The acoustic simulations in the paper are not part of it.
 
 ## Contents
 
@@ -22,7 +39,6 @@ Ultrasound actuation has revolutionized microscale robotics, yet macroscale ultr
 | `tools/test_imu_serial.py` | Prints raw IMU serial lines |
 | `data/` | Raw and processed data, described in [data/README.md](data/README.md) |
 | `docs/control_system.md` | Control parameters, equations and [known issues](docs/control_system.md#known-issues) |
-| `figures/` | Source and output of the setup schematic above |
 
 `src/` also holds earlier and alternative scripts that `main.py` does not use: `main_xyz_control.py`, `balance.py`, `balance_with_tracking.py`, `linear_balance.py`, `calibration.py`, `camera_motion_probe.py`, `utils/read_bluetooth.py` and `utils/video_capture.py`.
 
@@ -83,7 +99,7 @@ Each run writes logs, images and plots to `experiments/experiment_<timestamp>/`.
 
 ## Citation
 
-The reference to the accompanying paper will be added here once it is published.
+The reference to the accompanying paper, *Ultrasound-driven Mechanical Transmission for Machines and Robots*, will be added here once it is published.
 
 ## License
 
@@ -91,4 +107,4 @@ Copyright (C) 2026 Mahmoud Medany and contributors.
 
 The code is released under the [GNU General Public License v3.0](LICENSE). `src/utils/tektronix_func_gen.py` is a modified copy of [tektronix-func-gen](https://github.com/asvela/tektronix-func-gen) by Andreas Svela, used under the MIT License included in that file.
 
-The data and figures in `data/`, `figures/`, `characterization/data/` and `characterization/figures/` are released under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+The data and figures in `data/`, `characterization/data/` and `characterization/figures/` are released under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
