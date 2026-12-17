@@ -31,8 +31,8 @@ from utils.object_tracking import object_tracking, data_lock, stop_event
 # ---------------------------------------------------------------------------
 # Hardware addresses
 # ---------------------------------------------------------------------------
-ADDRESS_1 = "USB0::0x0699::0x0353::2439003::INSTR"   # FG1 – left / right
-ADDRESS_2 = "USB0::0x0699::0x0353::2147075::INSTR"   # FG2 – front / back
+ADDRESS_1 = "USB0::0x0699::0x0353::2439003::INSTR"   # FG1 – back / front
+ADDRESS_2 = "USB0::0x0699::0x0353::2147075::INSTR"   # FG2 – left / right
 
 # ---------------------------------------------------------------------------
 # Signal parameters

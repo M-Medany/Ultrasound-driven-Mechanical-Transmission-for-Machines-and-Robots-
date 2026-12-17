@@ -352,10 +352,10 @@ if __name__ == "__main__":
     for signal_number, label in SIGNAL_LABELS.items():
         print(f"  {signal_number}: {label}")
     print("Hardware wiring:")
-    print("  FG1 CH1 -> left")
-    print("  FG1 CH2 -> right")
-    print("  FG2 CH1 -> front")
-    print("  FG2 CH2 -> back")
+    print("  FG1 CH1 -> back")
+    print("  FG1 CH2 -> front")
+    print("  FG2 CH1 -> left")
+    print("  FG2 CH2 -> right")
 
     imu_thread_instance = threading.Thread(target=imu_thread, daemon=True)
     imu_thread_instance.start()

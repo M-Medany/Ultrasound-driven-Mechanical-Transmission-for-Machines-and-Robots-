@@ -283,13 +283,8 @@ def live_plot_imu(window_seconds=20, save_path="imu_live_plot.png"):
 
             ax_val, ay_val, az_val = acc
             roll, pitch = calculate_acc_roll_pitch(ax_val, ay_val, az_val)
-            roll += 1.38
-            pitch -= 3.78
-
-            if roll <= 0:
-                roll = -180 - roll
-            else:
-                roll = 180 - roll
+            roll += ROLL_OFFSET
+            pitch += PITCH_OFFSET
 
             elapsed = time.time() - start_time
             timestamps.append(elapsed)
