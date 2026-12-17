@@ -90,3 +90,5 @@ The reference to the accompanying paper will be added here once it is published.
 Copyright (C) 2026 Mahmoud Medany and contributors.
 
 The code is released under the [GNU General Public License v3.0](LICENSE). `src/utils/tektronix_func_gen.py` is a modified copy of [tektronix-func-gen](https://github.com/asvela/tektronix-func-gen) by Andreas Svela, used under the MIT License included in that file.
+
+The data and figures in `data/`, `figures/`, `characterization/data/` and `characterization/figures/` are released under the [Creative Commons Attribution 4.0 International License (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
