@@ -1,52 +1,63 @@
 # Ultrasound Activated Multifunctional Amphibious Robotic Vehicles
 
-Ultrasound actuation has revolutionized microscale robotic actuation, engineering, and applications, yet macroscale robotic actuation remains underdeveloped due to fundamental scaling limitations. Here, these limits are bypassed by using HIFU-generated streaming jets to actuate gears, converting linear acoustic momentum into rotational torque. This approach decouples actuation efficiency from object size, enabling millimeter- to centimeter-scale robotic systems.
+Code and data for macroscale robots driven by high-intensity focused ultrasound (HIFU) streaming jets: a wheeled amphibious vehicle and a four-transducer underwater drone.
 
-By systematically optimizing transducer positioning and gear geometry, the platform demonstrates rapid rotation of millimeter- to centimeter-scale gears, rotational control with millimeter-scale spatial resolution, and programmable directionality. By integrating this rotation mechanism with gear transmission, the system supports a compact wireless centrifugal pump, a soft gripper, and an ultrasound-driven amphibious vehicle capable of terrestrial and aquatic locomotion.
+Ultrasound actuation has revolutionized microscale robotics, yet macroscale ultrasound actuation remains underdeveloped because of fundamental scaling limitations. Here, HIFU-generated streaming jets turn gears, converting linear acoustic momentum into rotational torque. This decouples actuation efficiency from object size and enables millimeter- to centimeter-scale robotic systems, including a wireless centrifugal pump, a soft gripper and an amphibious vehicle.
 
-This repository collects the code, control logic, calibration scripts, and experiment structure for that platform in a single maintained workspace.
+## Contents
 
-## Project Layout
+| Path | What it is |
+|---|---|
+| `src/main.py` | **Drone controller**: two cameras, IMU and four HIFU channels |
+| `src/utils/` | Function-generator driver, tracking, PID, mixing, logging |
+| `firmware/basic_readings/` | Arduino sketch that streams MPU-6050 acceleration |
+| `analysis/car_speed.py` | Vehicle speed from the top-view videos |
+| `analysis/car_tracking.py` | Interactive tracking of one video |
+| `analysis/summarize_data.py` | Builds the index tables in `data/` |
+| `tools/test_imu_serial.py` | Prints raw IMU serial lines |
+| `data/` | Raw and processed data, described in [data/README.md](data/README.md) |
+| `docs/control_system.md` | Control parameters, equations and known issues |
 
-- `src/main.py`: main runtime for function generators, IMU, and camera tracking
-- `src/calibration.py`: resonance and calibration utilities
-- `src/camera_motion_probe.py`: directional camera-motion probing tool
-- `src/utils/`: hardware, tracking, plotting, and control helpers
-- `basic_readings/`: Arduino baseline sketches and sensor-side experiments
-- `config/`: project configuration files
-- `docs/`: notes and supporting documentation
-- `test/`: archived experiment outputs and test artifacts
+Earlier and alternative scripts in `src/`, not used by `main.py`: `main_xyz_control.py`, `balance.py`, `balance_with_tracking.py`, `linear_balance.py`, `calibration.py`, `camera_motion_probe.py`, `imu.py`, `utils/mpu_imu.py`, `utils/arduino.py`, `utils/read_bluetooth.py`, `utils/video_capture.py`.
 
 ## Setup
 
-1. Create and activate a Python virtual environment.
-2. Install dependencies:
+Control requires Windows (keyboard input uses `pywin32`) and a VISA driver for the function generators. The analysis scripts need only OpenCV, NumPy and Matplotlib.
 
 ```powershell
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Running
+## Running the drone
 
-Main control loop:
-
-```powershell
-python -u src/main.py
-```
-
-Calibration:
+Set the serial port in `src/mpu_imu.py` and the function-generator addresses in `src/main.py`, then:
 
 ```powershell
-python -u src/calibration.py
+python -u src/main.py       # cameras and IMU
+.\run_no_camera.ps1         # IMU only
 ```
 
-IMU test:
+| Key | Action |
+|---|---|
+| Space | All transducers on/off (they start off) |
+| B, then click | Draw a box around the drone, then set its target (in each camera window) |
+| R | Roll/pitch stabilization on/off |
+| W A S D Q E | Manual override |
+| V or F, 1-4, arrows | Adjust amplitude or frequency of one channel |
+| Esc | Stop and switch outputs off |
+
+Each run writes logs, images and plots to `experiments/experiment_<timestamp>/`.
+
+## Reproducing the analysis
 
 ```powershell
-python -u test_imu.py
+python analysis/car_speed.py
+python analysis/summarize_data.py
 ```
 
-## Repository Notes
+## Third-party code
 
-- Generated captures, recordings, plots, Python caches, and local virtual environments are ignored by git.
-- Large model weights such as `src/utils/dnn_model/yolov4.weights` are kept local and are not committed to GitHub by default.
+- `src/utils/tektronix_func_gen.py` is based on [tektronix-func-gen](https://github.com/asvela/tektronix-func-gen) (MIT).
+- `src/utils/dnn_model/` holds YOLOv4 configuration files. The weights are not included and `main.py` does not use them.

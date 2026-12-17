@@ -1,3 +1,4 @@
+# IMU-only run (cameras disabled)
 $env:ENABLE_CAMERA = '0'
-Set-Location 'C:\Users\Mahmoud\Documents\Tahas_code\src'
-& 'C:\Users\Mahmoud\miniconda3\python.exe' main.py
+Set-Location $PSScriptRoot
+python -u src/main.py

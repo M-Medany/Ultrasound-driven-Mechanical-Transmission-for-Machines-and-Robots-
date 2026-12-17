@@ -2,7 +2,6 @@ import os
 import threading
 import time
 import win32api
-
 from utils.tektronix_func_gen import FuncGen
 from utils.plots import plot_position_graphs, plot_pid_and_voltage_graphs
 from utils.keyboard import CheckKeyPresses, key_terminate, toggle_roll_pitch_pid

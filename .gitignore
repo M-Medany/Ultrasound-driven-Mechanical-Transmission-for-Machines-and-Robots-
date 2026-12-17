@@ -21,11 +21,18 @@ Thumbs.db
 # Local experiment outputs
 captures/
 recordings/
+experiments/
+balance_results/
 *.avi
 *.png
 *.jpg
 *.jpeg
 *.csv
+
+# Published data is tracked even though its file types are ignored above
+!data/**/*.csv
+!data/**/*.png
+!data/car_videos/*.avi
 
 # Hardware / local runtime overrides
 .env
