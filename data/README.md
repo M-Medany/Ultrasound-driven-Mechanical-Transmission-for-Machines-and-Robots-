@@ -4,12 +4,14 @@
 |---|---|
 | `car_videos/` | 12 top-view videos of the wheeled vehicle |
 | `car_speed/` | Output of `analysis/car_speed.py`: summary, per-frame tracks and plot |
+| `drone_runs/` | The last four drone runs (30 April 2026): both cameras, control log and plots |
+| `drone_speed/` | Output of `analysis/drone_speed.py` for run `20260430_193651` |
 | `resonance/` | Frequency sweeps of individual transducers; `SUMMARY.csv` lists every peak |
 | `run_logs/` | 58 drone controller logs, 14-15 April 2026; `INDEX.csv` describes each |
 | `balance/` | Three balance runs, 20 April 2026 |
 | `pid_tuning/` | Plots and notes from early PID tests |
 
-Not in the repository because of size: raw camera frames (about 12 GB), balance-run images (690 MB) and PID test videos (74 MB).
+Not in the repository because of size: 53 earlier drone runs and the original PNG images (kept in `D:/Experiments HIFU`), raw test frames (about 12 GB), balance-run images (690 MB) and PID test videos (74 MB).
 
 ## Car videos
 
@@ -19,6 +21,15 @@ Not in the repository because of size: raw camera frames (about 12 GB), balance-
 - Video 07 has no ruler and strong glare. Its scale is assumed and the first 7 s are excluded.
 
 In `car_speed/summary.csv`, `median_moving` and `p90_moving` use speeds of 2-40 mm/s. Faster motion is excluded: in videos 04 and 10 it is the vehicle falling or tumbling. In the track files, `detected` is 0 where the position was interpolated.
+
+## Drone runs
+
+Each run folder holds `camera1_front.mp4`, `camera2_side.mp4`, `run_log.csv` and the end-of-run plots. `tools/export_drone_runs.py` made the videos from the original images, one video frame per image.
+
+- **Take times from `*_frames.csv`, not from the video frame rate.** Images were saved unevenly at about 8 per second; the CSV holds the save time of each one. `unix_time_s` uses the same clock as `timestamp` in the run log.
+- A 30 fps version of run `20260430_193651` was made earlier. It plays about 3.7 times faster than real time.
+- Scale of the front camera: 4.38 px/mm, from the 10 mm scale bar drawn on a frame of run `20260430_193651`. The side camera has no scale.
+- Speeds cover the front camera's image plane only and are averaged over 0.5 s.
 
 ## Run logs
 

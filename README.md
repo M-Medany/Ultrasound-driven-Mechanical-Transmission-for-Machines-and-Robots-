@@ -12,8 +12,10 @@ Ultrasound actuation has revolutionized microscale robotics, yet macroscale ultr
 | `src/utils/` | Function-generator driver, tracking, PID, mixing, logging |
 | `firmware/basic_readings/` | Arduino sketch that streams MPU-6050 acceleration |
 | `analysis/car_speed.py` | Vehicle speed from the top-view videos |
+| `analysis/drone_speed.py` | Drone speed from the front camera |
 | `analysis/car_tracking.py` | Interactive tracking of one video |
 | `analysis/summarize_data.py` | Builds the index tables in `data/` |
+| `tools/export_drone_runs.py` | Packs saved drone images into videos with frame times |
 | `tools/test_imu_serial.py` | Prints raw IMU serial lines |
 | `data/` | Raw and processed data, described in [data/README.md](data/README.md) |
 | `docs/control_system.md` | Control parameters, equations and known issues |
@@ -54,6 +56,7 @@ Each run writes logs, images and plots to `experiments/experiment_<timestamp>/`.
 
 ```powershell
 python analysis/car_speed.py
+python analysis/drone_speed.py
 python analysis/summarize_data.py
 ```
 

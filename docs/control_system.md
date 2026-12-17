@@ -39,6 +39,10 @@ left  = V0 + height - lateral - roll
 
 Amplitudes are sent at most every 50 ms and logged at most every 100 ms. Manual keys bypass the controllers and set the selected transducers to 1.5 or 0.6 Vpp.
 
+## Behaviour in the recorded runs
+
+In the four runs in `data/drone_runs/`, the selected targets were usually far from the drone. The lateral error was at least 108 px, enough to hold the correction at its 0.2 Vpp limit, in 78-99% of the samples with camera 1 active. The drone was therefore mostly steered by the choice of target, and these runs do not show it settling at a target position. Manual override keys were not used. In run `20260430_193651`, IMU stabilization was on throughout, camera 1 control started about 36 s into the log and camera 2 control at about 110 s.
+
 ## Known issues
 
 The control code is kept as it was used, so these are documented rather than changed.
