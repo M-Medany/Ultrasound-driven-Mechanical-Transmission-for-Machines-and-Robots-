@@ -1,0 +1,41 @@
+{
+  "source": "hardware",
+  "simulation": false,
+  "instrument": {
+    "model": "JNCRadio VNA 3G",
+    "firmware_version": "0.3.0"
+  },
+  "scan_command": "scan 1000000 3000000 501 3",
+  "device_state_before": {
+    "sweep": "1000000 3000000 501",
+    "cal": "load open short thru cal'ed",
+    "edelay": "0.000000"
+  },
+  "device_state_after": {
+    "cal": "load open short thru cal'ed",
+    "edelay": "0.000000"
+  },
+  "host_calibration_applied": false,
+  "calibration_validity": "unverified",
+  "reference_plane": "unknown; verify calibration at the PZT connection plane",
+  "s11_description": "Device-reported complex S11; on-device corrections may be applied",
+  "reference_impedance_ohm": 50.0,
+  "pzt_identifier": "HIFU_DRONE_2",
+  "notes": "",
+  "acquired_utc": "2026-11-20T19:08:09.034121+00:00",
+  "schema_version": 1,
+  "saved_utc": "2026-11-20T19:08:09.034836+00:00",
+  "requested_sweep": {
+    "start_hz": 1000000,
+    "stop_hz": 3000000,
+    "points": 501
+  },
+  "actual_sweep": {
+    "start_hz": 1000000,
+    "stop_hz": 3000000,
+    "points": 501,
+    "min_step_hz": 4000,
+    "max_step_hz": 4000
+  },
+  "csv_file": "hardware_s11_HIFU_DRONE_2_20261120T190806_195321Z.csv"
+}
