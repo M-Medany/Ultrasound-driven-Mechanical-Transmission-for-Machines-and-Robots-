@@ -1,0 +1,5 @@
+phase,start_s,end_s,mean_mm_s,median_mm_s,p98_mm_s,max_mm_s,max_up_mm_s,x_range_mm,height_range_mm
+whole flight,14,195,2.3,1.5,8.1,9.2,5.7,45.4,23.9
+lift-off,14,19,3.0,2.9,6.4,6.4,5.7,3.8,13.4
+hover,40,80,0.7,0.5,1.8,2.3,1.6,8.3,3.1
+lateral motion,98,155,4.2,4.1,8.8,9.2,3.3,43.3,12.0

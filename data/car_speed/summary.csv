@@ -1,0 +1,13 @@
+video,note,frames,tracked_pct,px_per_mm,scale_source,median_moving_mm_s,p90_moving_mm_s
+video_01.avi,2x sped-up copy of video 11; do not use,536,100,1.997,gear size,26.5,37.3
+video_02.avi,4x sped-up copy of video 08; do not use,492,100,1.799,ruler,32.5,38.1
+video_03.avi,4x sped-up copy of video 11; do not use,268,100,1.997,gear size,29.7,39.0
+video_04.mp4,,1576,100,1.846,ruler,9.8,17.9
+video_05.mp4,,889,93,1.798,ruler,20.7,23.0
+video_06.mp4,,1156,100,1.899,ruler,10.9,21.0
+video_07.mp4,,1132,100,1.846,assumed (median of ruler videos),13.1,21.7
+video_08.mp4,,1968,100,1.901,ruler,8.4,20.0
+video_09.mp4,,988,86,1.899,ruler,9.7,20.7
+video_10.mp4,,1031,100,1.843,ruler,18.5,22.3
+video_11.mp4,,1071,100,2.018,gear size,14.7,19.0
+video_12.mp4,,1079,100,2.025,gear size,11.9,19.7
