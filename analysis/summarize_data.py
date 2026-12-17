@@ -64,5 +64,6 @@ def summarize_resonance():
 
 
 if __name__ == "__main__":
-    index_run_logs()
+    if (DATA / "run_logs").exists():
+        index_run_logs()
     summarize_resonance()
